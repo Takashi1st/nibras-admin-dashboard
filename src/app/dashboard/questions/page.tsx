@@ -10,8 +10,9 @@ import {
   getUnitsForSubject,
   SUBJECTS_LIST,
 } from "@/lib/firestore-admin";
-import { generateSubjectExcelTemplate } from "@/lib/excel-templates";
+import { generateSubjectExcelTemplate, downloadExcelFile } from "@/lib/excel-templates";
 import { parseExcelFile, ParseResult } from "@/lib/excel-importer";
+import { generateToonPromptTemplate, parseToonText } from "@/lib/toon-parser";
 import { QuestionEditorModal } from "@/components/questions/QuestionEditorModal";
 import { QuizQuestion, QuestionType, SubjectName, Unit } from "@/types";
 import {
@@ -42,11 +43,14 @@ export default function QuestionsBankPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUnitFilter, setSelectedUnitFilter] = useState<string>("all");
 
-  // Excel Bulk Import State
+  // Excel & TOON Bulk Import State
   const [showImportBox, setShowImportBox] = useState(false);
   const [importResult, setImportResult] = useState<ParseResult | null>(null);
   const [importingToDb, setImportingToDb] = useState(false);
   const [importSuccessMsg, setImportSuccessMsg] = useState("");
+  const [copiedToon, setCopiedToon] = useState(false);
+  const [toonInput, setToonInput] = useState("");
+  const [importTab, setImportTab] = useState<"file" | "toon">("file");
 
   // Question Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -188,8 +192,30 @@ export default function QuestionsBankPage() {
               <span>استيراد شيت إكسل</span>
             </button>
 
+            {/* Copy TOON Prompt */}
             <button
-              onClick={() => generateSubjectExcelTemplate(selectedSubject)}
+              onClick={() => {
+                const text = generateToonPromptTemplate(selectedSubject, "بنك الأسئلة والتمارين");
+                navigator.clipboard.writeText(text);
+                setCopiedToon(true);
+                setTimeout(() => setCopiedToon(false), 3000);
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-xs text-amber-400 font-bold transition-colors cursor-pointer border border-amber-500/20"
+              title="نسخ برومبت وقالب TOON للذكاء الاصطناعي بنقرة واحدة"
+            >
+              {copiedToon ? (
+                <CheckCircle2 className="w-3.5 h-3.5 text-green-400" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              <span>{copiedToon ? "تم نسخ قالب TOON!" : "قالب TOON للـ AI"}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                const buffer = generateSubjectExcelTemplate(selectedSubject);
+                downloadExcelFile(buffer, `قالب_أسئلة_${selectedSubject}.xlsx`);
+              }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-high border border-white/5 text-xs text-on-surface-muted hover:text-on-surface transition-colors cursor-pointer"
               title="تحميل شيت إكسل مهيأ للمادة"
             >
@@ -218,71 +244,125 @@ export default function QuestionsBankPage() {
           </div>
         )}
 
-        {/* Excel Import Panel */}
+        {/* Excel & TOON Bulk Import Panel */}
         {showImportBox && (
-          <div className="p-5 rounded-xl bg-surface-low border border-white/10 shadow-sm space-y-3">
+          <div className="p-5 rounded-xl bg-surface-low border border-white/10 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-white/5 pb-2.5">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-primary" />
                 <h3 className="text-xs font-bold text-on-surface">
-                  الاستيراد الجماعي الذكي من ملف Excel (مادة {selectedSubject})
+                  الاستيراد الجماعي الذكي (Excel / TOON) — مادة {selectedSubject}
                 </h3>
               </div>
               <button
-                onClick={() => setShowImportBox(false)}
+                onClick={() => {
+                  setShowImportBox(false);
+                  setImportResult(null);
+                  setToonInput("");
+                }}
                 className="p-1 text-on-surface-muted hover:text-on-surface cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <p className="text-[11px] text-on-surface-muted leading-relaxed">
-              ارفع شيت إكسل بصيغة <code>.xlsx</code>. يقوم النظام بفحص الأعمدة
-              والصفوف آلياً وعرض تقرير الأخطاء قبل الاعتماد النهائي في
-              قاعدة Firestore.
-            </p>
-
-            <div className="flex items-center gap-3 flex-wrap">
-              <label className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-[#0b0f19] text-xs font-bold shadow-sm hover:brightness-105 transition-all cursor-pointer">
-                <Upload className="w-3.5 h-3.5" />
-                <span>اختيار ملف Excel (.xlsx)</span>
-                <input
-                  type="file"
-                  accept=".xlsx, .xls"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-              </label>
-
-              {importResult && (
-                <div className="flex items-center gap-3 text-xs">
-                  <span className="text-on-surface">
-                    الأسئلة المستخرجة:{" "}
-                    <strong className="text-primary font-mono">
-                      {importResult.questions.length}
-                    </strong>
-                  </span>
-                  {importResult.errors.length > 0 ? (
-                    <span className="text-rose-400 font-bold">
-                      ({importResult.errors.length} خطأ بحاجة لمراجعة)
-                    </span>
-                  ) : (
-                    <span className="text-secondary font-bold">
-                      ✓ كافة الصفوف سليمة
-                    </span>
-                  )}
-                  <button
-                    onClick={handleCommitImport}
-                    disabled={
-                      importingToDb || importResult.questions.length === 0
-                    }
-                    className="px-3.5 py-1.5 bg-secondary text-[#0b0f19] rounded-lg font-bold text-xs transition-all disabled:opacity-50 cursor-pointer"
-                  >
-                    {importingToDb ? "جاري الحفظ..." : "اعتماد الأسئلة في Firestore"}
-                  </button>
-                </div>
-              )}
+            {/* Mode Switcher */}
+            <div className="flex rounded-lg bg-surface-container/60 p-1 border border-white/5 max-w-md">
+              <button
+                onClick={() => setImportTab("file")}
+                className={`flex-1 py-1 text-xs font-bold rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                  importTab === "file"
+                    ? "bg-primary text-[#0b0f19] shadow-sm"
+                    : "text-on-surface-muted hover:text-on-surface"
+                }`}
+              >
+                <FileSpreadsheet className="w-3 h-3" />
+                <span>ملف Excel (.xlsx)</span>
+              </button>
+              <button
+                onClick={() => setImportTab("toon")}
+                className={`flex-1 py-1 text-xs font-bold rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                  importTab === "toon"
+                    ? "bg-amber-400 text-[#0b0f19] shadow-sm"
+                    : "text-on-surface-muted hover:text-on-surface"
+                }`}
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>لصق كود TOON للذكاء الاصطناعي</span>
+              </button>
             </div>
+
+            {importTab === "file" ? (
+              <div className="space-y-2">
+                <p className="text-[11px] text-on-surface-muted leading-relaxed">
+                  ارفع شيت إكسل بصيغة <code>.xlsx</code>. يقوم النظام بفحص الأعمدة والصفوف آلياً وعرض تقرير الأخطاء قبل الاعتماد النهائي في قاعدة Firestore.
+                </p>
+                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-[#0b0f19] text-xs font-bold shadow-sm hover:brightness-105 transition-all cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>اختيار ملف Excel (.xlsx)</span>
+                  <input
+                    type="file"
+                    accept=".xlsx, .xls"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-[11px] text-on-surface-muted leading-relaxed">
+                  الصق ناتج الذكاء الاصطناعي بصيغة TOON الخاصة ببنك الأسئلة أدناه:
+                </p>
+                <textarea
+                  value={toonInput}
+                  onChange={(e) => setToonInput(e.target.value)}
+                  placeholder={`questions[N]{lesson_title,type,difficulty,instruction,options,answer,explanation}:\n  "الدرس الأول",mcq,easy,"نص السؤال","أ/ب/ج/د","أ","التعليل"...`}
+                  rows={4}
+                  className="w-full bg-[#0b0f19] border border-white/10 rounded-xl p-3 text-xs text-on-surface font-mono focus:outline-none focus:border-amber-400/50 resize-y"
+                />
+                <button
+                  onClick={() => {
+                    const parsed = parseToonText(toonInput, selectedSubject);
+                    setImportResult(parsed);
+                  }}
+                  disabled={!toonInput.trim()}
+                  className="px-4 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed border border-amber-500/30"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>تحليل ومعاينة أسئلة TOON</span>
+                </button>
+              </div>
+            )}
+
+            {/* Import Result Feedback */}
+            {importResult && (
+              <div className="flex items-center gap-3 text-xs p-3 rounded-lg bg-surface-container border border-white/5 flex-wrap">
+                <span className="text-on-surface">
+                  الأسئلة المستخرجة:{" "}
+                  <strong className="text-primary font-mono">
+                    {importResult.questions.length}
+                  </strong>
+                </span>
+                {importResult.errors.length > 0 ? (
+                  <span className="text-rose-400 font-bold">
+                    ({importResult.errors.length} خطأ بحاجة لمراجعة)
+                  </span>
+                ) : (
+                  <span className="text-secondary font-bold">
+                    ✓ كافة الصفوف سليمة
+                  </span>
+                )}
+                <button
+                  onClick={handleCommitImport}
+                  disabled={
+                    importingToDb || importResult.questions.length === 0
+                  }
+                  className="px-3.5 py-1.5 bg-secondary text-[#0b0f19] rounded-lg font-bold text-xs transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  {importingToDb ? "جاري الحفظ..." : "اعتماد الأسئلة في Firestore"}
+                </button>
+              </div>
+            )}
           </div>
         )}
 

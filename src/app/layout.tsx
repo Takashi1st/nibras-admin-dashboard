@@ -3,7 +3,7 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 
 export const metadata: Metadata = {
-  title: "منصة نبراس الأزهرية | لوحة التحكم الإدارية",
+  title: "منصة الأظهر لطالب الأزهر | لوحة التحكم الإدارية",
   description: "لوحة التحكم السحابية المركزية لإدارة مناهج وأسئلة واشتراكات طلاب الأزهر الشريف",
 };
 

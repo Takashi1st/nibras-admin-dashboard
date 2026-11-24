@@ -45,10 +45,10 @@ const CARD_META: Record<
     badge: "توحيد",
   },
   tawheedDetails: {
-    title: "بطاقة تفاصيل العقيدة والسمعيات والمهام",
+    title: "بطاقة الأقسام والتفاصيل والعناصر المنظمة",
     icon: BookOpen,
     color: "text-blue-400 bg-blue-500/10 border-blue-500/30",
-    badge: "توحيد",
+    badge: "فقه / توحيد",
   },
   surahIntro: {
     title: "مقدمة السورة والنبذة العامة",
@@ -387,7 +387,7 @@ export function CardEditorItem({
                 </div>
 
                 {(extra.items || []).map((item: any, idx: number) => (
-                  <div key={idx} className="flex items-center gap-2">
+                  <div key={idx} className="flex items-start gap-2">
                     <input
                       type="text"
                       value={item.name}
@@ -396,19 +396,19 @@ export function CardEditorItem({
                         items[idx] = { ...items[idx], name: e.target.value };
                         updateExtra("items", items);
                       }}
-                      placeholder="اسم الصنف أو الملك (مثال: جبريل عليه السلام)"
+                      placeholder="اسم الصنف أو عنوان الفائدة"
                       className="w-1/3 text-xs p-2 rounded-lg bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
                     />
-                    <input
-                      type="text"
+                    <textarea
+                      rows={2}
                       value={item.task}
                       onChange={(e) => {
                         const items = [...(extra.items || [])];
                         items[idx] = { ...items[idx], task: e.target.value };
                         updateExtra("items", items);
                       }}
-                      placeholder="المهمة والوصف (مثال: موكل بالوحي وإنزاله على الرسل)"
-                      className="flex-1 text-xs p-2 rounded-lg bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
+                      placeholder="المهمة والوصف أو نص الفائدة (يدعم النزول لسطر جديد)"
+                      className="flex-1 text-xs p-2 rounded-lg bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary leading-relaxed"
                     />
                     <button
                       type="button"
@@ -702,12 +702,25 @@ export function CardEditorItem({
                 <label className="block text-[11px] font-semibold text-outline mb-1">
                   نبذة عن الصحابي الراوي
                 </label>
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
                   value={extra.narrator || ""}
                   onChange={(e) => updateExtra("narrator", e.target.value)}
                   placeholder="مثال: أمير المؤمنين عمر بن الخطاب رضي الله عنه، ثاني الخلفاء الراشدين..."
-                  className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
+                  className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary leading-relaxed"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-outline mb-1">
+                  شخصية أخرى وردت في السند أو القصة (اختياري)
+                </label>
+                <textarea
+                  rows={2}
+                  value={extra.extraCharacter || ""}
+                  onChange={(e) => updateExtra("extraCharacter", e.target.value)}
+                  placeholder="يُملأ فقط إذا ورد في السند أو قصة الحديث شخصية ثانية احتاجت تعريفاً..."
+                  className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary leading-relaxed"
                 />
               </div>
             </div>
@@ -748,7 +761,7 @@ export function CardEditorItem({
 
                 {(extra.items || []).map((item: any, idx: number) => (
                   <div key={idx} className="p-2.5 rounded-xl bg-surface-container/60 space-y-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-start gap-2">
                       <input
                         type="text"
                         value={item.word}
@@ -760,8 +773,8 @@ export function CardEditorItem({
                         placeholder="المفردة (مثال: امرئ)"
                         className="w-1/3 text-xs p-1.5 rounded-lg bg-surface-lowest border border-outline-variant/30 text-on-surface"
                       />
-                      <input
-                        type="text"
+                      <textarea
+                        rows={2}
                         value={item.meaning}
                         onChange={(e) => {
                           const items = [...(extra.items || [])];
@@ -769,7 +782,7 @@ export function CardEditorItem({
                           updateExtra("items", items);
                         }}
                         placeholder="المعنى (مثال: إنسان، مذكراً كان أو مؤنثاً)"
-                        className="flex-1 text-xs p-1.5 rounded-lg bg-surface-lowest border border-outline-variant/30 text-on-surface"
+                        className="flex-1 text-xs p-1.5 rounded-lg bg-surface-lowest border border-outline-variant/30 text-on-surface leading-relaxed"
                       />
                       <button
                         type="button"
@@ -783,16 +796,16 @@ export function CardEditorItem({
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <input
-                      type="text"
+                    <textarea
+                      rows={2}
                       value={item.linguistic || ""}
                       onChange={(e) => {
                         const items = [...(extra.items || [])];
                         items[idx] = { ...items[idx], linguistic: e.target.value };
                         updateExtra("items", items);
                       }}
-                      placeholder="مبحث لغوي أو بلاغي اختياري (مثال: (إنما) أداة حصر تفيد إثبات الحكم للمذكور ونفيه عما عداه)"
-                      className="w-full text-[11px] p-1.5 rounded-lg bg-surface-lowest border border-outline-variant/20 text-on-surface"
+                      placeholder="مبحث لغوي أو بلاغي اختياري (يدعم النزول لسطر جديد)"
+                      className="w-full text-[11px] p-1.5 rounded-lg bg-surface-lowest border border-outline-variant/20 text-on-surface leading-relaxed"
                     />
                   </div>
                 ))}
@@ -988,7 +1001,7 @@ export function CardEditorItem({
                   />
                   <textarea
                     rows={3}
-                    value={extra.col1_text || ""}
+                    value={extra.col1_text || extra.conceptA || ""}
                     onChange={(e) => updateExtra("col1_text", e.target.value)}
                     placeholder="التفاصيل: لا ينجس إلا بالتغير (طعم أو لون أو ريح)..."
                     className="w-full text-xs p-2 rounded-lg bg-surface-lowest border border-outline-variant/30 text-on-surface leading-relaxed"
@@ -1005,7 +1018,7 @@ export function CardEditorItem({
                   />
                   <textarea
                     rows={3}
-                    value={extra.col2_text || ""}
+                    value={extra.col2_text || extra.conceptB || ""}
                     onChange={(e) => updateExtra("col2_text", e.target.value)}
                     placeholder="التفاصيل: ينجس بمجرد وقوع النجاسة فيه ولو لم يتغير..."
                     className="w-full text-xs p-2 rounded-lg bg-surface-lowest border border-outline-variant/30 text-on-surface leading-relaxed"

@@ -1,11 +1,44 @@
 import { ExplanationCard, ExplanationCardType } from "@/types";
 
+const DSL_KEY_PATTERN =
+  /^(title|takhrij|text|hadith|narrator|narrator_bio|extra_character|character|word|front|meaning|back|context|pron|root|type|linguistic|ling|point|item|q|exp|a|explanation|surah|surah_name|verses_count|count|reason|revelation_reason|summary|revelation_order|order|ayah_no|ayah|verse|ayah_text|exegesis|tafsir|def_lang|defLang|def_term|defTerm|definition|def|ruling_title|ruling_badge|badge|ruling_text|ruling|naqli|naqli_proof|aqli|aqli_proof|items_header|itemsHeader|side1_title|side1_text|side2_title|side2_text|verdict|col1_title|col1_text|col2_title|col2_text|mode|question|is_true|opt_correct|opt_wrong|guidance):/;
+
+/**
+ * Merges Shift+Enter continuation lines into the preceding DSL field
+ */
+function groupLogicalLines(block: string): string[] {
+  const logicalLines: string[] = [];
+  const rawLines = block.replace(/\r\n/g, "\n").split("\n");
+
+  for (const rawLine of rawLines) {
+    const trimmed = rawLine.trim();
+    if (/^\[\/?[A-Z_]+\]$/i.test(trimmed)) continue;
+
+    if (!trimmed) {
+      if (logicalLines.length > 0) {
+        logicalLines[logicalLines.length - 1] += "\n";
+      }
+      continue;
+    }
+
+    if (DSL_KEY_PATTERN.test(trimmed)) {
+      logicalLines.push(trimmed);
+    } else if (logicalLines.length > 0 && DSL_KEY_PATTERN.test(logicalLines[logicalLines.length - 1])) {
+      logicalLines[logicalLines.length - 1] += `\n${trimmed}`;
+    } else {
+      logicalLines.push(trimmed);
+    }
+  }
+
+  return logicalLines.map((l) => l.trimEnd()).filter(Boolean);
+}
+
 /**
  * Parses raw lesson explanation markup DSL from Firestore / Flutter app
  * into strongly typed ExplanationCard objects for the admin dashboard.
  */
 export function parseDslToCards(rawExplanation: string): ExplanationCard[] {
-  const text = (rawExplanation || "").trim();
+  const text = (rawExplanation || "").replace(/\r\n/g, "\n").trim();
   if (!text) {
     return [
       {
@@ -160,7 +193,8 @@ export function serializeCardsToDsl(cards: ExplanationCard[]): string {
           const tk = extra.takhrij ? `takhrij: ${extra.takhrij}\n` : "";
           const txt = extra.hadithText || card.content || "";
           const n = extra.narrator ? `\nnarrator: ${extra.narrator}` : "";
-          block = `[HADITH_TEXT]\n${t}${tk}text: ${txt}${n}\n[/HADITH_TEXT]`;
+          const ec = extra.extraCharacter ? `\nextra_character: ${extra.extraCharacter}` : "";
+          block = `[HADITH_TEXT]\n${t}${tk}text: ${txt}${n}${ec}\n[/HADITH_TEXT]`;
           break;
         }
 
@@ -221,11 +255,11 @@ export function serializeCardsToDsl(cards: ExplanationCard[]): string {
         }
 
         case "comparison": {
-          const t = extra.title || "مقارنة فقهية";
+          const t = extra.title || "مقارنة فقهية / علمية";
           const c1t = extra.col1_title || "الطرف الأول";
-          const c1txt = extra.col1_text || "";
+          const c1txt = extra.col1_text || extra.conceptA || "";
           const c2t = extra.col2_title || "الطرف الثاني";
-          const c2txt = extra.col2_text || "";
+          const c2txt = extra.col2_text || extra.conceptB || "";
           block = `[COMPARE]\ntitle: ${t}\ncol1_title: ${c1t}\ncol1_text: ${c1txt}\ncol2_title: ${c2t}\ncol2_text: ${c2txt}\n[/COMPARE]`;
           break;
         }
@@ -322,7 +356,7 @@ function parseTawheedRuling(block: string): ExplanationCard {
     rulingBadge: "واجب",
   };
 
-  const lines = block.split("\n");
+  const lines = groupLogicalLines(block);
   for (const line of lines) {
     const t = line.trim();
     if (t.startsWith("title:")) extra.title = t.replace(/^title:\s*/, "");
@@ -359,7 +393,7 @@ function parseTawheedDetails(block: string): ExplanationCard {
     items: [],
   };
 
-  const lines = block.split("\n");
+  const lines = groupLogicalLines(block);
   for (const line of lines) {
     const t = line.trim();
     if (t.startsWith("title:")) extra.title = t.replace(/^title:\s*/, "");
@@ -399,7 +433,7 @@ function parseSurahIntro(block: string): ExplanationCard {
     revelationOrder: "",
   };
 
-  const lines = block.split("\n");
+  const lines = groupLogicalLines(block);
   for (const line of lines) {
     const t = line.trim();
     if (t.startsWith("surah:") || t.startsWith("surah_name:"))
@@ -431,7 +465,7 @@ function parseTafsirAnalysis(block: string): ExplanationCard {
     words: [],
   };
 
-  const lines = block.split("\n");
+  const lines = groupLogicalLines(block);
   for (const line of lines) {
     const t = line.trim();
     if (t.startsWith("surah:")) extra.surahName = t.replace(/^surah:\s*/, "");
@@ -471,9 +505,10 @@ function parseHadithText(block: string): ExplanationCard {
     takhrij: "",
     hadithText: "",
     narrator: "",
+    extraCharacter: "",
   };
 
-  const lines = block.split("\n");
+  const lines = groupLogicalLines(block);
   for (const line of lines) {
     const t = line.trim();
     if (t.startsWith("title:")) extra.title = t.replace(/^title:\s*/, "");
@@ -482,6 +517,8 @@ function parseHadithText(block: string): ExplanationCard {
       extra.hadithText = t.replace(/^(text:|hadith:)\s*/, "");
     else if (t.startsWith("narrator:"))
       extra.narrator = t.replace(/^narrator:\s*/, "");
+    else if (t.startsWith("extra_character:") || t.startsWith("character:"))
+      extra.extraCharacter = t.replace(/^(extra_character:|character:)\s*/, "");
   }
 
   if (!extra.hadithText) {
@@ -501,7 +538,7 @@ function parseHadithVocab(block: string): ExplanationCard {
     items: [],
   };
 
-  const lines = block.split("\n");
+  const lines = groupLogicalLines(block);
   for (const line of lines) {
     const t = line.trim();
     if (t.startsWith("title:")) extra.title = t.replace(/^title:\s*/, "");
@@ -534,7 +571,7 @@ function parseHadithExplanation(block: string): ExplanationCard {
     items: [],
   };
 
-  const lines = block.split("\n");
+  const lines = groupLogicalLines(block);
   for (const line of lines) {
     const t = line.trim();
     if (t.startsWith("title:")) extra.title = t.replace(/^title:\s*/, "");
@@ -570,7 +607,7 @@ function parseHadithAnalysis(block: string): ExplanationCard {
     words: [],
   };
 
-  const lines = block.split("\n");
+  const lines = groupLogicalLines(block);
   for (const line of lines) {
     const t = line.trim();
     if (t.startsWith("title:")) extra.title = t.replace(/^title:\s*/, "");
@@ -611,7 +648,7 @@ function parseDebate(block: string): ExplanationCard {
     explanation: "",
   };
 
-  const lines = block.split("\n");
+  const lines = groupLogicalLines(block);
   for (const line of lines) {
     const t = line.trim();
     if (t.startsWith("title:")) extra.title = t.replace(/^title:\s*/, "");
@@ -639,7 +676,7 @@ function parseComparison(block: string): ExplanationCard {
     col2_text: "",
   };
 
-  const lines = block.split("\n");
+  const lines = groupLogicalLines(block);
   for (const line of lines) {
     const t = line.trim();
     if (t.startsWith("title:")) extra.title = t.replace(/^title:\s*/, "");
@@ -684,7 +721,7 @@ function parseVocab(block: string): ExplanationCard {
     items: [],
   };
 
-  const lines = block.split("\n");
+  const lines = groupLogicalLines(block);
   for (const line of lines) {
     const t = line.trim();
     if (t.startsWith("title:")) extra.title = t.replace(/^title:\s*/, "");
@@ -722,7 +759,7 @@ function parseMicroQuiz(block: string): ExplanationCard {
     explanation: "",
   };
 
-  const lines = block.split("\n");
+  const lines = groupLogicalLines(block);
   for (const line of lines) {
     const t = line.trim();
     if (t.startsWith("question:")) extra.question = t.replace(/^question:\s*/, "");

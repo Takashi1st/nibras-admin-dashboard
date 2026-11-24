@@ -270,7 +270,7 @@ export default function StudentsManagementPage() {
                           {st.xp || 0} XP
                         </div>
                         <div className="text-[10px] text-on-surface-muted font-mono">
-                          أسبوعي: {st.weeklyXp || 0} XP
+                          شهري: {st.monthlyXp || 0} XP
                         </div>
                       </td>
 

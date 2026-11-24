@@ -121,10 +121,13 @@ export function QuestionCardItem({ question, index, onEdit, onDelete }: Props) {
         </div>
       </div>
 
-      {/* Instruction */}
-      {question.instruction && (
-        <p className="text-[11px] text-outline font-semibold">{question.instruction}</p>
-      )}
+      {/* Instruction (rendered only when different from statement/question to avoid duplication) */}
+      {question.instruction &&
+        question.instruction !== d.question &&
+        question.instruction !== d.sentence &&
+        question.instruction !== d.statement && (
+          <p className="text-[11px] text-outline font-semibold break-words">{question.instruction}</p>
+        )}
 
       {/* Main Content Body */}
       <div className="space-y-2 text-xs">
@@ -160,19 +163,19 @@ export function QuestionCardItem({ question, index, onEdit, onDelete }: Props) {
         {/* 2. True / False */}
         {question.type === "true_false" && (
           <div className="space-y-2">
-            <h4 className="font-bold text-on-surface leading-relaxed">
-              « {d.statement || question.instruction} »
+            <h4 className="font-bold text-on-surface leading-relaxed break-words">
+              « {d.statement || d.question || question.instruction} »
             </h4>
             <div className="flex items-center gap-2">
               <span className="text-[11px] text-outline">الحكم الصحيح:</span>
               <span
                 className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                  d.answer === true
+                  d.answer === true || d.correctIndex === 0
                     ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
                     : "bg-rose-500/20 text-rose-400 border border-rose-500/30"
                 }`}
               >
-                {d.answer === true ? "✓ صواب (صح)" : "✗ خطأ (غير صحيح)"}
+                {d.answer === true || d.correctIndex === 0 ? "✓ صواب (صح)" : "✗ خطأ (غير صحيح)"}
               </span>
             </div>
           </div>
@@ -181,11 +184,13 @@ export function QuestionCardItem({ question, index, onEdit, onDelete }: Props) {
         {/* 3. Fill in Blank */}
         {question.type === "fill_blank" && (
           <div className="space-y-1.5">
-            <p className="font-bold text-on-surface leading-relaxed">{d.sentence}</p>
+            <p className="font-bold text-on-surface leading-relaxed break-words">
+              {d.sentence || d.question || question.instruction}
+            </p>
             <div className="flex items-center gap-2 text-[11px]">
               <span className="text-outline">الكلمة الصحيحة في الفراغ:</span>
-              <span className="font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                {d.correctAnswer || (d.options && d.options[0])}
+              <span className="font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 break-words">
+                {d.correctAnswer || (Array.isArray(d.correctAnswers) ? d.correctAnswers[0] : "") || (d.options && d.options[0]) || "—"}
               </span>
             </div>
           </div>
@@ -195,18 +200,22 @@ export function QuestionCardItem({ question, index, onEdit, onDelete }: Props) {
         {question.type === "matching" && (
           <div className="space-y-1.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {(d.pairs || []).map((p: any, i: number) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between p-2 rounded-xl bg-surface-lowest border border-outline-variant/20 text-[11px]"
-                >
-                  <span className="font-bold text-primary">{p.word}</span>
-                  <span className="text-outline">↔</span>
-                  <span className="text-on-surface-variant truncate max-w-[150px]">
-                    {p.definition}
-                  </span>
-                </div>
-              ))}
+              {(d.pairs || []).map((p: any, i: number) => {
+                const word = typeof p === "string" ? p.split("=")[0]?.trim() : p?.word || "";
+                const def = typeof p === "string" ? p.split("=")[1]?.trim() : p?.definition || "";
+                return (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between p-2 rounded-xl bg-surface-lowest border border-outline-variant/20 text-[11px] gap-2"
+                  >
+                    <span className="font-bold text-primary break-words">{word}</span>
+                    <span className="text-outline shrink-0">↔</span>
+                    <span className="text-on-surface-variant break-words truncate max-w-[150px]">
+                      {def}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -252,8 +261,8 @@ export function QuestionCardItem({ question, index, onEdit, onDelete }: Props) {
 
         {/* 7. Rearrangement */}
         {question.type === "rearrangement" && (
-          <p className="text-xs font-bold text-on-surface">
-            الجملة المستهدفة: « {d.targetSentence || d.sentence} »
+          <p className="text-xs font-bold text-on-surface leading-relaxed break-words">
+            الجملة المستهدفة: « {d.targetSentence || d.sentence || (Array.isArray(d.correct) ? d.correct.join(" ") : "") || "—"} »
           </p>
         )}
 

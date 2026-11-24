@@ -10,6 +10,7 @@ export interface StudentUser {
   hearts: number;
   xp: number;
   weeklyXp: number;
+  monthlyXp?: number;
   streak: number;
   selectedPath: LearningPathType;
   isPremium: boolean;
@@ -123,4 +124,19 @@ export interface SubscriptionRequest {
   adminNotes?: string;
   createdAt: any;
   updatedAt?: any;
+}
+
+export interface PlatformSubscriptionSettings {
+  whatsappNumber: string;
+  monthlyPrice: number;
+  yearlyPrice: number;
+  currency: string;
+  monthlyLabel: string;
+  yearlyLabel: string;
+  yearlyTag: string;
+  welcomeMessage: string;
+  paymentMethods: string[];
+  isActive: boolean;
+  updatedAt?: any;
+  updatedBy?: string;
 }

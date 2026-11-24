@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   GraduationCap,
   Sparkles,
+  Settings,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
@@ -31,6 +32,12 @@ export function Sidebar() {
       href: "/dashboard/students",
       icon: Users,
       active: pathname.startsWith("/dashboard/students"),
+    },
+    {
+      title: "إعدادات الاشتراك والأسعار",
+      href: "/dashboard/subscription-settings",
+      icon: Settings,
+      active: pathname.startsWith("/dashboard/subscription-settings"),
     },
   ];
 
@@ -60,15 +67,15 @@ export function Sidebar() {
       <div className="flex flex-col gap-6">
         <div className="flex items-center gap-3 px-2 pt-2 border-b border-white/5 pb-5">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-container/20 to-primary/10 border border-primary/30 flex items-center justify-center text-primary font-bold text-xl shadow-sm">
-            <span>ن</span>
+            <span>أ</span>
           </div>
           <div className="flex flex-col">
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-bold text-on-surface tracking-wide">
-                منصة نبراس
+                منصة الأظهر
               </span>
               <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium border border-primary/20">
-                الأزهرية
+                لطالب الأزهر
               </span>
             </div>
             <span className="text-[11px] text-on-surface-muted">

@@ -22,6 +22,7 @@ import {
   QuizQuestion,
   SubscriptionRequest,
   LessonStatus,
+  PlatformSubscriptionSettings,
 } from "@/types";
 
 export const SUBJECTS_LIST: { name: SubjectName; path: "sharia" | "arabic"; title: string; color: string }[] = [
@@ -389,6 +390,7 @@ export async function getStudentsList(): Promise<StudentUser[]> {
         hearts: data.hearts ?? 6,
         xp: data.xp ?? 0,
         weeklyXp: data.weeklyXp ?? 0,
+        monthlyXp: data.monthlyXp ?? 0,
         streak: data.streak ?? 0,
         selectedPath: data.selectedPath || "none",
         isPremium: data.isPremium || false,
@@ -452,4 +454,61 @@ export async function resetStudentMistakes(uid: string): Promise<void> {
   await updateDoc(userRef, {
     mistakeQuestionIds: [],
   });
+}
+
+// ==========================================
+// 5. PLATFORM SUBSCRIPTION SETTINGS (ADMIN ONLY)
+// ==========================================
+export async function getSubscriptionSettings(): Promise<PlatformSubscriptionSettings | null> {
+  try {
+    const ref = doc(db, "platform_settings", "subscription");
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return {
+      whatsappNumber: d.whatsappNumber || "",
+      monthlyPrice: Number(d.monthlyPrice ?? 0),
+      yearlyPrice: Number(d.yearlyPrice ?? 0),
+      currency: d.currency || "ج.م",
+      monthlyLabel: d.monthlyLabel || "اشتراك شهري",
+      yearlyLabel: d.yearlyLabel || "اشتراك سنوي",
+      yearlyTag: d.yearlyTag || "الأوفر",
+      welcomeMessage:
+        d.welcomeMessage ||
+        "السلام عليكم ورحمة الله وبركاته، أود الاشتراك وتفعيل باقة تطبيق الأظهر لطالب الأزهر 🌟",
+      paymentMethods: Array.isArray(d.paymentMethods)
+        ? d.paymentMethods
+        : ["فودافون كاش", "إنستاباي", "محافظ إلكترونية"],
+      isActive: d.isActive !== false,
+      updatedAt: d.updatedAt,
+      updatedBy: d.updatedBy,
+    };
+  } catch (error) {
+    console.error("Error fetching subscription settings:", error);
+    return null;
+  }
+}
+
+export async function saveSubscriptionSettings(
+  settings: PlatformSubscriptionSettings
+): Promise<void> {
+  const ref = doc(db, "platform_settings", "subscription");
+  await setDoc(
+    ref,
+    {
+      whatsappNumber: settings.whatsappNumber.trim(),
+      monthlyPrice: Number(settings.monthlyPrice),
+      yearlyPrice: Number(settings.yearlyPrice),
+      currency: settings.currency.trim() || "ج.م",
+      monthlyLabel: settings.monthlyLabel.trim() || "اشتراك شهري",
+      yearlyLabel: settings.yearlyLabel.trim() || "اشتراك سنوي",
+      yearlyTag: settings.yearlyTag.trim(),
+      welcomeMessage: settings.welcomeMessage.trim(),
+      paymentMethods: settings.paymentMethods,
+      isActive: settings.isActive,
+      updatedAt: serverTimestamp(),
+      updatedBy: settings.updatedBy || "admin",
+    },
+    { merge: true }
+  );
 }

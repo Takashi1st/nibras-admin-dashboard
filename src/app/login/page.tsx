@@ -36,10 +36,10 @@ export default function LoginPage() {
         {/* Brand Icon & Heading */}
         <div className="flex flex-col items-center text-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-container via-surface-high to-surface border border-primary/50 flex items-center justify-center shadow-lg shadow-primary-container/20 mb-4">
-            <span className="text-3xl font-extrabold text-primary">ن</span>
+            <span className="text-3xl font-extrabold text-primary">أ</span>
           </div>
           <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-2xl font-bold text-on-surface">منصة نبراس الأزهرية</h1>
+            <h1 className="text-2xl font-bold text-on-surface">منصة الأظهر لطالب الأزهر</h1>
             <span className="text-[10px] px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/30 font-bold">
               لوحة الإشراف
             </span>
@@ -112,7 +112,7 @@ export default function LoginPage() {
 
         <div className="mt-8 pt-4 border-t border-outline-variant/20 text-center">
           <p className="text-[11px] text-outline">
-            تقتصر هذه اللوحة على الإدارة التعليمية لمنظومة نبراس الأزهرية
+            تقتصر هذه اللوحة على الإدارة التعليمية لمنظومة الأظهر لطالب الأزهر
           </p>
         </div>
       </div>

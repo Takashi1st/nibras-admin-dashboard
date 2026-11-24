@@ -55,7 +55,7 @@ export function CardPreview({ cards, lessonTitle }: Props) {
     <div className="space-y-4 max-w-xl mx-auto py-2">
       <div className="text-center pb-2 border-b border-outline-variant/20">
         <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
-          📱 محاكاة شاشة الهاتف (تطبيق نبراس)
+          📱 محاكاة شاشة الهاتف (تطبيق الأظهر)
         </span>
         <h3 className="text-sm font-bold text-on-surface mt-2">{lessonTitle}</h3>
       </div>
@@ -124,23 +124,25 @@ export function CardPreview({ cards, lessonTitle }: Props) {
               </div>
             )}
 
-            {/* 2. Tawheed Details Card Preview */}
+            {/* 2. Structured Sections & Categories (أقسام وتفصيل) */}
             {card.type === "tawheedDetails" && (
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
                   <div className="p-1.5 rounded-lg bg-blue-500/20 text-blue-400">
                     <BookOpen className="w-4 h-4" />
                   </div>
-                  <h4 className="text-xs font-bold text-on-surface">{extra.title || "تفاصيل العقيدة"}</h4>
+                  <h4 className="text-xs font-bold text-on-surface break-words">
+                    {extra.title || "الأقسام والمباحث المنظمة"}
+                  </h4>
                 </div>
 
                 {extra.explanation && (
-                  <p className="text-xs text-on-surface-variant leading-relaxed">
+                  <p className="text-xs text-on-surface-variant leading-relaxed break-words whitespace-pre-line">
                     {extra.explanation}
                   </p>
                 )}
 
-                {extra.items && extra.items.length > 0 && (
+                {extra.items && Array.isArray(extra.items) && extra.items.length > 0 && (
                   <div className="space-y-2 pt-1">
                     {extra.itemsHeader && (
                       <span className="text-[11px] font-bold text-blue-400 block">
@@ -148,15 +150,19 @@ export function CardPreview({ cards, lessonTitle }: Props) {
                       </span>
                     )}
                     <div className="grid grid-cols-1 gap-1.5">
-                      {extra.items.map((it: any, i: number) => (
-                        <div
-                          key={i}
-                          className="flex items-start gap-2 p-2 rounded-xl bg-surface-low border border-outline-variant/20 text-[11px]"
-                        >
-                          <span className="font-bold text-primary shrink-0">{it.name}:</span>
-                          <span className="text-on-surface-variant">{it.task}</span>
-                        </div>
-                      ))}
+                      {extra.items.map((it: any, i: number) => {
+                        const name = it.name || it.point || `عنصر ${i + 1}`;
+                        const task = it.task || it.explanation || it.desc || "";
+                        return (
+                          <div
+                            key={i}
+                            className="flex items-start gap-2 p-2 rounded-xl bg-surface-low border border-outline-variant/20 text-[11px]"
+                          >
+                            <span className="font-bold text-primary shrink-0 break-words">{name}:</span>
+                            <span className="text-on-surface-variant break-words leading-relaxed whitespace-pre-line">{task}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -241,14 +247,21 @@ export function CardPreview({ cards, lessonTitle }: Props) {
                   )}
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-center font-serif text-sm text-on-surface leading-loose">
+                <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-center font-serif text-sm text-on-surface leading-loose whitespace-pre-line">
                   {extra.hadithText || card.content}
                 </div>
 
                 {extra.narrator && (
-                  <p className="text-[11px] text-outline">
+                  <p className="text-[11px] text-outline whitespace-pre-line">
                     <span className="font-bold text-cyan-400">الراوي: </span>
                     {extra.narrator}
+                  </p>
+                )}
+
+                {extra.extraCharacter && (
+                  <p className="text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-500/20 rounded-lg p-2 whitespace-pre-line">
+                    <span className="font-bold text-amber-400">شخصية في الحديث: </span>
+                    {extra.extraCharacter}
                   </p>
                 )}
               </div>
@@ -261,20 +274,34 @@ export function CardPreview({ cards, lessonTitle }: Props) {
                   {extra.title || "معاني المفردات والمباحث"}
                 </span>
                 <div className="space-y-1.5">
-                  {(extra.items || []).map((it: any, i: number) => (
-                    <div
-                      key={i}
-                      className="p-2 rounded-xl bg-surface-low border border-outline-variant/20 text-[11px]"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-primary font-serif">{it.word}</span>
-                        <span className="text-on-surface">{it.meaning}</span>
+                  {(extra.items || []).map((it: any, i: number) => {
+                    const stripped = (it.word || "").replace(/[\u064B-\u065F\u0670]/g, "");
+                    const isLong = stripped.length > 14 || stripped.trim().split(/\s+/).length > 2;
+                    return (
+                      <div
+                        key={i}
+                        className="p-2 rounded-xl bg-surface-low border border-outline-variant/20 text-[11px] space-y-1"
+                      >
+                        {isLong ? (
+                          <div className="space-y-1">
+                            <span className="font-bold text-primary font-serif block">{it.word}</span>
+                            <span className="text-on-surface block leading-relaxed whitespace-pre-line">{it.meaning}</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-bold text-primary font-serif shrink-0">{it.word}</span>
+                            <span className="text-on-surface text-left whitespace-pre-line">{it.meaning}</span>
+                          </div>
+                        )}
+                        {it.linguistic && (
+                          <p className="text-[10px] text-amber-300/90 pt-1 border-t border-outline-variant/10 whitespace-pre-line">
+                            <span className="font-bold">المبحث العربي: </span>
+                            {it.linguistic}
+                          </p>
+                        )}
                       </div>
-                      {it.linguistic && (
-                        <p className="text-[10px] text-sky-400/90 mt-1">{it.linguistic}</p>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -306,7 +333,7 @@ export function CardPreview({ cards, lessonTitle }: Props) {
                           )}
                         </button>
                         {isOpen && (
-                          <div className="p-2.5 pt-0 text-[11px] text-on-surface-variant leading-relaxed">
+                          <div className="p-2.5 pt-0 text-[11px] text-on-surface-variant leading-relaxed whitespace-pre-line">
                             {it.explanation}
                           </div>
                         )}
@@ -354,19 +381,36 @@ export function CardPreview({ cards, lessonTitle }: Props) {
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
                   <GitCompare className="w-4 h-4 text-rose-400" />
-                  <span className="text-xs font-bold text-on-surface">{extra.title || "مقارنة"}</span>
+                  <span className="text-xs font-bold text-on-surface break-words">
+                    {extra.title || "مقارنة فقهية / علمية"}
+                  </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                   <div className="p-2.5 rounded-xl bg-surface-low border border-primary/30 space-y-1">
-                    <span className="font-bold text-primary block">{extra.col1_title}</span>
-                    <p className="text-on-surface-variant">{extra.col1_text}</p>
+                    <span className="font-bold text-primary block break-words">
+                      {extra.col1_title || "الطرف الأول"}
+                    </span>
+                    <p className="text-on-surface-variant break-words leading-relaxed whitespace-pre-wrap">
+                      {extra.col1_text || extra.conceptA || "—"}
+                    </p>
                   </div>
                   <div className="p-2.5 rounded-xl bg-surface-low border border-secondary/30 space-y-1">
-                    <span className="font-bold text-secondary block">{extra.col2_title}</span>
-                    <p className="text-on-surface-variant">{extra.col2_text}</p>
+                    <span className="font-bold text-secondary block break-words">
+                      {extra.col2_title || "الطرف الثاني"}
+                    </span>
+                    <p className="text-on-surface-variant break-words leading-relaxed whitespace-pre-wrap">
+                      {extra.col2_text || extra.conceptB || "—"}
+                    </p>
                   </div>
                 </div>
+
+                {(extra.comparisonPoint || extra.point) && (
+                  <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-center">
+                    <span className="font-bold text-amber-400 block mb-0.5">🔍 وجه المقارنة والفرق:</span>
+                    <p className="text-on-surface break-words">{extra.comparisonPoint || extra.point}</p>
+                  </div>
+                )}
               </div>
             )}
 

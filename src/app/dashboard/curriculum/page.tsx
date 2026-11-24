@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Header } from "@/components/layout/Header";
 import {
   SUBJECTS_LIST,
@@ -13,8 +13,11 @@ import {
   getAllQuestions,
   saveQuestion,
   deleteQuestion,
+  batchSaveQuestions,
 } from "@/lib/firestore-admin";
-import { generateSubjectExcelTemplate } from "@/lib/excel-templates";
+import { generateSubjectExcelTemplate, downloadExcelFile } from "@/lib/excel-templates";
+import { parseExcelFile, ParseResult } from "@/lib/excel-importer";
+import { generateToonPromptTemplate, parseToonText } from "@/lib/toon-parser";
 import { parseDslToCards, serializeCardsToDsl } from "@/lib/dsl-converter";
 import { CardTypePickerModal } from "@/components/curriculum/CardTypePickerModal";
 import { CardEditorItem } from "@/components/curriculum/CardEditorItem";
@@ -35,6 +38,7 @@ import {
   Edit2,
   Save,
   Download,
+  Upload,
   Eye,
   Layers,
   ChevronDown,
@@ -48,6 +52,11 @@ import {
   Code,
   X,
   FileQuestion,
+  FileSpreadsheet,
+  FileText,
+  AlertTriangle,
+  Loader2,
+  Copy,
 } from "lucide-react";
 
 export default function UnifiedCurriculumPage() {
@@ -88,6 +97,162 @@ export default function UnifiedCurriculumPage() {
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<QuizQuestion | null>(null);
 
+  // Contextual Excel & TOON Template & Import States
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const toonFileInputRef = useRef<HTMLInputElement>(null);
+  const [importPreview, setImportPreview] = useState<ParseResult | null>(null);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [importTargetUnitId, setImportTargetUnitId] = useState<string>("");
+  const [downloadedToon, setDownloadedToon] = useState(false);
+  const [copiedToon, setCopiedToon] = useState(false);
+  const [toonInputText, setToonInputText] = useState("");
+  const [toonFileName, setToonFileName] = useState("");
+  const [importTab, setImportTab] = useState<"file" | "toon">("file");
+
+  const handleDownloadToonTemplate = () => {
+    const currentUnit = units.find((u) => u.id === selectedUnitId) || units[0];
+    const unitTitle = currentUnit ? currentUnit.title : "الوحدة_الأولى";
+    const text = generateToonPromptTemplate(selectedSubject, unitTitle);
+    const safeUnitName = unitTitle.replace(/[\/\\?%*:|"<>]/g, "_").replace(/\s+/g, "_");
+    const blob = new Blob(["\uFEFF" + text], { type: "text/plain;charset=utf-8" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `قالب_TOON_${selectedSubject}_${safeUnitName}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+    setDownloadedToon(true);
+    setTimeout(() => setDownloadedToon(false), 3000);
+  };
+
+  const handleCopyOrCreateToon = () => {
+    const currentUnit = units.find((u) => u.id === selectedUnitId) || units[0];
+    const text = generateToonPromptTemplate(selectedSubject, currentUnit?.title || "الوحدة الأولى");
+    navigator.clipboard.writeText(text);
+    setCopiedToon(true);
+    setTimeout(() => setCopiedToon(false), 3000);
+  };
+
+  const handleParseToon = (overrideText?: string) => {
+    const sourceText = overrideText !== undefined ? overrideText : toonInputText;
+    const currentUnit = units.find((u) => u.id === selectedUnitId) || units[0];
+    const targetUnitId = importTargetUnitId || (currentUnit ? currentUnit.id : (units[0]?.id || ""));
+    const parsed = parseToonText(
+      sourceText,
+      selectedSubject,
+      targetUnitId,
+      currentUnit?.title
+    );
+    setImportPreview(parsed);
+  };
+
+  const handleToonFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setToonFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = (event.target?.result as string) || "";
+      setToonInputText(text);
+      handleParseToon(text);
+    };
+    reader.readAsText(file, "UTF-8");
+    e.target.value = "";
+  };
+
+  const handleDownloadTemplate = () => {
+    const currentUnit = units.find((u) => u.id === selectedUnitId) || units[0];
+    const unitTitle = currentUnit ? currentUnit.title : "الوحدة_الأولى";
+    const unitId = currentUnit ? currentUnit.id : undefined;
+    const buffer = generateSubjectExcelTemplate(selectedSubject, unitTitle, unitId);
+    const safeUnitName = unitTitle.replace(/[\/\\?%*:|"<>]/g, "_").replace(/\s+/g, "_");
+    const fileName = `قالب_${selectedSubject}_${safeUnitName}.xlsx`;
+    downloadExcelFile(buffer, fileName);
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const currentUnit = units.find((u) => u.id === selectedUnitId) || units[0];
+    const targetUnitId = currentUnit ? currentUnit.id : (units[0]?.id || "");
+    setImportTargetUnitId(targetUnitId);
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const buffer = event.target?.result as ArrayBuffer;
+      if (buffer) {
+        const parsed = parseExcelFile(
+          buffer,
+          selectedSubject,
+          targetUnitId,
+          currentUnit?.title
+        );
+        setImportPreview(parsed);
+        setIsImportModalOpen(true);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = "";
+  };
+
+  const handleCommitImport = async () => {
+    if (!importPreview) return;
+
+    setIsImporting(true);
+    try {
+      let targetUnitId = importTargetUnitId;
+      if (!targetUnitId) {
+        targetUnitId = await addUnit(selectedSubject, "الوحدة الأولى: الباب العام");
+      }
+
+      const allQuestionsToSave: QuizQuestion[] = [];
+
+      for (const group of importPreview.lessonGroups) {
+        const lessonId = `l_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const dslContent = serializeCardsToDsl(group.cards);
+
+        await saveLesson(
+          selectedSubject,
+          targetUnitId,
+          lessonId,
+          group.lessonTitle,
+          dslContent,
+          "available"
+        );
+
+        group.questions.forEach((q) => {
+          q.lessonId = lessonId;
+          q.unitId = targetUnitId;
+          q.subjectName = selectedSubject;
+          q.lessonTitle = group.lessonTitle;
+          allQuestionsToSave.push(q);
+        });
+      }
+
+      if (allQuestionsToSave.length > 0) {
+        await batchSaveQuestions(allQuestionsToSave);
+      }
+
+      await loadUnits(selectedSubject, targetUnitId);
+      setIsImportModalOpen(false);
+      setImportPreview(null);
+      setToonInputText("");
+      setToonFileName("");
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    } catch (err: any) {
+      console.error("Error committing import:", err);
+      alert(`حدث خطأ أثناء الاستيراد: ${err.message || err}`);
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
   useEffect(() => {
     loadUnits(selectedSubject);
   }, [selectedSubject]);
@@ -98,23 +263,34 @@ export default function UnifiedCurriculumPage() {
     }
   }, [selectedLesson, activeTab]);
 
-  async function loadUnits(subject: SubjectName) {
+  async function loadUnits(subject: SubjectName, preferredUnitId?: string) {
     setLoading(true);
     try {
       const data = await getUnitsForSubject(subject);
       setUnits(data);
 
+      const targetUnit =
+        (preferredUnitId ? data.find((u) => u.id === preferredUnitId) : undefined) || data[0];
+
       const initialExpanded: Record<string, boolean> = {};
-      data.forEach((u, idx) => {
-        initialExpanded[u.id] = idx === 0;
+      data.forEach((u) => {
+        initialExpanded[u.id] = targetUnit ? u.id === targetUnit.id : false;
       });
       setExpandedUnits(initialExpanded);
 
-      if (data.length > 0 && data[0].lessons.length > 0) {
-        selectLesson(data[0].id, data[0].lessons[0]);
+      if (targetUnit) {
+        setSelectedUnitId(targetUnit.id);
+        setImportTargetUnitId(targetUnit.id);
+        if (targetUnit.lessons.length > 0) {
+          selectLesson(targetUnit.id, targetUnit.lessons[0]);
+        } else {
+          setSelectedLesson(null);
+          setCards([]);
+        }
       } else {
         setSelectedLesson(null);
         setSelectedUnitId(null);
+        setImportTargetUnitId("");
         setCards([]);
       }
     } catch (e) {
@@ -139,6 +315,8 @@ export default function UnifiedCurriculumPage() {
   }
 
   function toggleUnit(unitId: string) {
+    setSelectedUnitId(unitId);
+    setImportTargetUnitId(unitId);
     setExpandedUnits((prev) => ({
       ...prev,
       [unitId]: !prev[unitId],
@@ -163,6 +341,7 @@ export default function UnifiedCurriculumPage() {
 
   function selectLesson(unitId: string, lesson: Lesson) {
     setSelectedUnitId(unitId);
+    setImportTargetUnitId(unitId);
     setSelectedLesson(lesson);
     const parsedCards = parseDslToCards(lesson.explanation);
     setCards(parsedCards);
@@ -182,6 +361,10 @@ export default function UnifiedCurriculumPage() {
       };
       setUnits([...units, newUnit]);
       setExpandedUnits((prev) => ({ ...prev, [unitId]: true }));
+      setSelectedUnitId(unitId);
+      setImportTargetUnitId(unitId);
+      setSelectedLesson(null);
+      setCards([]);
       setNewUnitTitle("");
       setShowAddUnit(false);
     } catch (e) {
@@ -318,23 +501,23 @@ export default function UnifiedCurriculumPage() {
         break;
       case "hadithText":
         initialExtra = {
-          raw_text: "",
-          narrator: "",
+          title: "",
           takhrij: "متفق عليه",
-          narrator_bio: "",
+          hadithText: "",
+          narrator: "",
+          extraCharacter: "",
         };
         break;
       case "hadithVocab":
         initialExtra = {
-          items: [{ word: "", meaning: "" }],
-          linguistic_benefit: "",
+          title: "معاني المفردات والمباحث العربية",
+          items: [{ word: "", meaning: "", linguistic: "" }],
         };
         break;
       case "hadithExplanation":
         initialExtra = {
-          general_meaning: "",
-          benefits: [],
-          micro_quiz: { question: "", is_true: true, explanation: "" },
+          title: "الشرح والمباحث والفوائد",
+          items: [{ point: "", explanation: "" }],
         };
         break;
       case "comparison":
@@ -475,15 +658,54 @@ export default function UnifiedCurriculumPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Hidden File Input for Excel Import */}
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileUpload}
+              accept=".xlsx,.xls"
+              className="hidden"
+            />
+
+            {/* Contextual TOON Prompt File Download Button */}
             <button
-              onClick={() => generateSubjectExcelTemplate(selectedSubject)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-high text-xs text-on-surface-muted hover:text-on-surface transition-colors cursor-pointer"
-              title="تحميل شيت إكسل مهيأ لهذه المادة"
+              onClick={handleDownloadToonTemplate}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-xs text-amber-400 font-bold transition-colors cursor-pointer border border-amber-500/20"
+              title={`تنزيل ملف نصي يحتوي على قواعد وقالب TOON لمادة (${selectedSubject})`}
+            >
+              {downloadedToon ? (
+                <CheckCircle2 className="w-3.5 h-3.5 text-green-400" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              <span>{downloadedToon ? "تم تنزيل ملف TOON!" : `تنزيل TOON (${selectedSubject})`}</span>
+            </button>
+
+            {/* Contextual Template Download */}
+            <button
+              onClick={handleDownloadTemplate}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-high text-xs text-on-surface-muted hover:text-on-surface transition-colors cursor-pointer border border-white/5"
+              title="تحميل شيت إكسل ذكي مهيأ لهذه المادة والوحدة الحالية"
             >
               <Download className="w-3.5 h-3.5 text-secondary" />
               <span>قالب إكسل</span>
             </button>
 
+            {/* Open Import Modal */}
+            <button
+              onClick={() => {
+                const currentUnit = units.find((u) => u.id === selectedUnitId) || units[0];
+                setImportTargetUnitId(currentUnit ? currentUnit.id : (units[0]?.id || ""));
+                setIsImportModalOpen(true);
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-xs text-primary font-bold transition-colors cursor-pointer border border-primary/20"
+              title="استيراد دروس وشروحات وبنك أسئلة من ملف إكسل أو نص TOON"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>استيراد المنهج (Excel / TOON)</span>
+            </button>
+
+            {/* Toggle Tree View */}
             <button
               onClick={() => setIsTreeVisible(!isTreeVisible)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
@@ -557,13 +779,22 @@ export default function UnifiedCurriculumPage() {
                   {units.map((unit, uIdx) => {
                     const isExpanded = !!expandedUnits[unit.id];
                     const isEditing = editingUnitId === unit.id;
+                    const isSelectedUnit = selectedUnitId === unit.id;
 
                     return (
                       <div
                         key={unit.id}
-                        className="rounded-lg bg-surface-container/60 border border-white/5 overflow-hidden"
+                        className={`rounded-lg overflow-hidden transition-all ${
+                          isSelectedUnit
+                            ? "bg-surface-container/80 border border-primary/50 ring-1 ring-primary/20"
+                            : "bg-surface-container/60 border border-white/5"
+                        }`}
                       >
-                        <div className="p-2 bg-surface-container flex items-center justify-between gap-1.5">
+                        <div
+                          className={`p-2 flex items-center justify-between gap-1.5 ${
+                            isSelectedUnit ? "bg-primary/10" : "bg-surface-container"
+                          }`}
+                        >
                           <div
                             onClick={() => toggleUnit(unit.id)}
                             className="flex items-center gap-1.5 flex-1 min-w-0 cursor-pointer select-none"
@@ -594,13 +825,22 @@ export default function UnifiedCurriculumPage() {
                                 </button>
                               </div>
                             ) : (
-                              <div className="flex items-center gap-1 truncate">
-                                <span className="text-xs font-semibold text-on-surface truncate">
+                              <div className="flex items-center gap-1.5 truncate">
+                                <span
+                                  className={`text-xs font-semibold truncate ${
+                                    isSelectedUnit ? "text-primary font-bold" : "text-on-surface"
+                                  }`}
+                                >
                                   {unit.title}
                                 </span>
-                                <span className="text-[10px] text-on-surface-muted">
+                                <span className="text-[10px] text-on-surface-muted shrink-0">
                                   ({unit.lessons.length})
                                 </span>
+                                {isSelectedUnit && (
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-primary/20 text-primary font-bold shrink-0">
+                                    محددة
+                                  </span>
+                                )}
                               </div>
                             )}
                           </div>
@@ -609,8 +849,12 @@ export default function UnifiedCurriculumPage() {
                             <div className="flex items-center gap-1 shrink-0">
                               <button
                                 onClick={() => {
+                                  setSelectedUnitId(unit.id);
+                                  setImportTargetUnitId(unit.id);
                                   setShowAddLesson(unit.id);
-                                  if (!isExpanded) toggleUnit(unit.id);
+                                  if (!isExpanded) {
+                                    setExpandedUnits((prev) => ({ ...prev, [unit.id]: true }));
+                                  }
                                 }}
                                 className="px-1.5 py-0.5 rounded bg-surface-high hover:bg-primary/20 text-primary text-[10px] font-bold transition-colors cursor-pointer"
                                 title="إضافة درس"
@@ -619,6 +863,8 @@ export default function UnifiedCurriculumPage() {
                               </button>
                               <button
                                 onClick={() => {
+                                  setSelectedUnitId(unit.id);
+                                  setImportTargetUnitId(unit.id);
                                   setEditingUnitId(unit.id);
                                   setEditingUnitTitle(unit.title);
                                 }}
@@ -1049,6 +1295,362 @@ export default function UnifiedCurriculumPage() {
         defaultUnitId={selectedUnitId || undefined}
         defaultLessonId={selectedLesson?.id || undefined}
       />
+
+      {/* Excel / TOON Import Preview & Confirmation Modal */}
+      {isImportModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#0e121d] border border-white/10 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <div className="p-4 border-b border-white/5 flex items-center justify-between bg-surface-low">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+                  <FileSpreadsheet className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-on-surface">
+                    استيراد المناهج والأسئلة (Excel / TOON)
+                  </h3>
+                  <p className="text-[11px] text-on-surface-muted">
+                    المادة: <span className="text-primary font-semibold">{selectedSubject}</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setIsImportModalOpen(false);
+                  setImportPreview(null);
+                  setToonInputText("");
+                  setToonFileName("");
+                }}
+                className="p-1.5 rounded-lg hover:bg-white/5 text-on-surface-muted hover:text-on-surface transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {/* Target Unit Selector */}
+              <div className="p-3.5 rounded-xl bg-surface-container/60 border border-white/5 space-y-2">
+                <label className="text-xs font-semibold text-on-surface-muted block">
+                  الوحدة المستهدفة لإسقاط الدروس والأسئلة بداخلها:
+                </label>
+                <select
+                  value={importTargetUnitId}
+                  onChange={(e) => setImportTargetUnitId(e.target.value)}
+                  className="w-full bg-surface-low border border-white/10 rounded-lg px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary/40 cursor-pointer"
+                >
+                  {units.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.title} (تحتوي على {u.lessons.length} دروس)
+                    </option>
+                  ))}
+                  <option value="">+ إنشاء وحدة جديدة تلقائياً باسم الباب العام</option>
+                </select>
+              </div>
+
+              {/* Mode Selector Tabs */}
+              <div className="flex rounded-xl bg-surface-low p-1 border border-white/5">
+                <button
+                  onClick={() => setImportTab("file")}
+                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                    importTab === "file"
+                      ? "bg-primary text-[#0b0f19] shadow-sm"
+                      : "text-on-surface-muted hover:text-on-surface"
+                  }`}
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>ملف إكسل (.xlsx)</span>
+                </button>
+                <button
+                  onClick={() => setImportTab("toon")}
+                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                    importTab === "toon"
+                      ? "bg-amber-400 text-[#0b0f19] shadow-sm"
+                      : "text-on-surface-muted hover:text-on-surface"
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>ملف أو كود TOON للذكاء الاصطناعي</span>
+                </button>
+              </div>
+
+              {/* Tab 1: File Upload Box */}
+              {importTab === "file" && !importPreview && (
+                <div
+                  onClick={() => fileInputRef.current?.click()}
+                  className="p-6 rounded-xl border-2 border-dashed border-white/10 hover:border-primary/40 bg-surface-low/50 hover:bg-surface-low text-center cursor-pointer transition-all space-y-2 group"
+                >
+                  <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto group-hover:scale-105 transition-transform">
+                    <Upload className="w-5 h-5" />
+                  </div>
+                  <div className="text-xs font-bold text-on-surface">
+                    اضغط لاختيار ملف الإكسل من جهازك (.xlsx)
+                  </div>
+                  <div className="text-[11px] text-on-surface-muted">
+                    يدعم شيتات بطاقات الشرح المتخصصة وبنك الأسئلة
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 2: TOON File Upload & Textarea Input */}
+              {importTab === "toon" && (
+                <div className="space-y-3 p-3.5 rounded-xl bg-surface-low border border-white/5">
+                  <input
+                    type="file"
+                    ref={toonFileInputRef}
+                    onChange={handleToonFileUpload}
+                    accept=".txt,.toon,.md"
+                    className="hidden"
+                  />
+
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>ارفع ملف TOON النصي (.txt / .toon) أو الصق الكود:</span>
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={handleDownloadToonTemplate}
+                        className="text-[11px] text-amber-300 hover:underline flex items-center gap-1 cursor-pointer"
+                        title={`تنزيل ملف TOON لمادة (${selectedSubject})`}
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>{downloadedToon ? "تم التنزيل!" : "تنزيل القالب (.txt)"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCopyOrCreateToon}
+                        className="text-[11px] text-secondary hover:underline flex items-center gap-1 cursor-pointer"
+                        title="نسخ نص البرومبت النموذجي"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>{copiedToon ? "تم النسخ!" : "نسخ"}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Upload Box for .txt / .toon */}
+                  <div
+                    onClick={() => toonFileInputRef.current?.click()}
+                    className="p-4 rounded-xl border-2 border-dashed border-amber-500/25 hover:border-amber-400/60 bg-[#0b0f19]/60 hover:bg-[#0b0f19] text-center cursor-pointer transition-all space-y-1.5 group"
+                  >
+                    <div className="w-8 h-8 rounded-full bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto group-hover:scale-105 transition-transform">
+                      <FileText className="w-4 h-4" />
+                    </div>
+                    <div className="text-xs font-bold text-on-surface">
+                      {toonFileName
+                        ? `تم تحميل الملف: ${toonFileName}`
+                        : "اضغط لاختيار ملف TOON من جهازك (.txt / .toon)"}
+                    </div>
+                    <div className="text-[11px] text-on-surface-muted">
+                      يقرأ الملف تلقائياً ويعرض معاينة البطاقات والأسئلة فوراً
+                    </div>
+                  </div>
+
+                  <textarea
+                    value={toonInputText}
+                    onChange={(e) => setToonInputText(e.target.value)}
+                    placeholder={
+                      selectedSubject === "حديث"
+                        ? `cards[N]{lesson_title,card_type,main_title,content_or_items,takhrij_or_subheader,narrator_or_extra,extra_margin}:\n  "الحديث الأول",hadithText,...\n\nquestions[M]{lesson_title,type,difficulty,question_text,options,answer,explanation}:`
+                        : `cards[N]{lesson_title,card_type,main_title,definition_or_content,ruling_badge_and_text,proofs_or_items}:\n  "اسم الدرس",tawheedRuling,"العنوان",...\n\nquestions[M]{lesson_title,type,difficulty,instruction,options,answer,explanation}:`
+                    }
+                    rows={5}
+                    className="w-full bg-[#0b0f19] border border-white/10 rounded-xl p-3 text-xs text-on-surface font-mono focus:outline-none focus:border-amber-400/50 resize-y"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleParseToon()}
+                    disabled={!toonInputText.trim()}
+                    className="w-full py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed border border-amber-500/30"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>تحليل ومعاينة بيانات TOON</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Preview Section (Shown when parsed) */}
+              {importPreview && (
+                <>
+                  {/* Stats Summary */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="p-3 rounded-xl bg-surface-low border border-white/5 text-center">
+                      <div className="text-xs text-on-surface-muted mb-1 flex items-center justify-center gap-1">
+                        <BookOpen className="w-3.5 h-3.5 text-secondary" />
+                        <span>الدروس المكتشفة</span>
+                      </div>
+                      <div className="text-lg font-bold text-on-surface">
+                        {importPreview.lessonGroups.length}
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-surface-low border border-white/5 text-center">
+                      <div className="text-xs text-on-surface-muted mb-1 flex items-center justify-center gap-1">
+                        <Sparkles className="w-3.5 h-3.5 text-primary" />
+                        <span>بطاقات الشرح</span>
+                      </div>
+                      <div className="text-lg font-bold text-primary">
+                        {importPreview.totalCards}
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-surface-low border border-white/5 text-center">
+                      <div className="text-xs text-on-surface-muted mb-1 flex items-center justify-center gap-1">
+                        <FileQuestion className="w-3.5 h-3.5 text-amber-400" />
+                        <span>الأسئلة والتمارين</span>
+                      </div>
+                      <div className="text-lg font-bold text-amber-400">
+                        {importPreview.allQuestions.length}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Warnings / Errors */}
+                  {importPreview.errors.length > 0 && (
+                    <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs space-y-1">
+                      <div className="font-bold flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>أخطاء في التحليل:</span>
+                      </div>
+                      <ul className="list-disc list-inside space-y-0.5 text-[11px]">
+                        {importPreview.errors.map((err, i) => (
+                          <li key={i}>{err}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {importPreview.warnings.length > 0 && (
+                    <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs space-y-1">
+                      <div className="font-bold flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>ملاحظات وتنبيهات:</span>
+                      </div>
+                      <ul className="list-disc list-inside space-y-0.5 text-[11px]">
+                        {importPreview.warnings.map((w, i) => (
+                          <li key={i}>{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Lesson Groups Breakdown */}
+                  <div className="space-y-2">
+                    <span className="text-xs font-bold text-on-surface block">
+                      تفاصيل الدروس والبطاقات المستخرجة:
+                    </span>
+                    <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                      {importPreview.lessonGroups.map((group, idx) => (
+                        <div
+                          key={idx}
+                          className="p-3 rounded-xl bg-surface-low border border-white/5 flex items-start justify-between gap-3"
+                        >
+                          <div className="space-y-1.5 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="w-5 h-5 rounded-full bg-primary/10 text-primary text-[10px] font-bold flex items-center justify-center">
+                                {idx + 1}
+                              </span>
+                              <span className="text-xs font-bold text-on-surface">
+                                {group.lessonTitle}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {group.cards.map((c, cIdx) => (
+                                <span
+                                  key={cIdx}
+                                  className="px-2 py-0.5 rounded-md bg-surface-container text-[10px] text-on-surface-muted border border-white/5"
+                                >
+                                  {c.type === "tawheedRuling"
+                                    ? "⚖️ تأصيل وحكم"
+                                    : c.type === "tawheedDetails"
+                                    ? selectedSubject === "حديث"
+                                      ? "✨ ما يرشد إليه"
+                                      : "✨ تفصيل التوحيد"
+                                    : c.type === "hadithText"
+                                    ? "📜 نص الحديث"
+                                    : c.type === "hadithVocab"
+                                    ? "📖 المفردات"
+                                    : c.type === "hadithExplanation"
+                                    ? "💡 شرح ومباحث"
+                                    : c.type === "tafsirAnalysis"
+                                    ? "🔍 تحليل تفسيري"
+                                    : c.type === "comparison"
+                                    ? "⚖️ مقارنة"
+                                    : c.type === "microQuiz"
+                                    ? "❓ سؤال مصغر"
+                                    : "📄 شرح"}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="text-left shrink-0">
+                            <span className="text-[11px] font-semibold text-amber-400 bg-amber-400/10 px-2 py-1 rounded-md border border-amber-400/20">
+                              {group.questions.length} أسئلة
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Modal Actions */}
+            <div className="p-4 border-t border-white/5 flex items-center justify-between gap-2.5 bg-surface-low">
+              {importPreview ? (
+                <button
+                  onClick={() => {
+                    setImportPreview(null);
+                    setToonInputText("");
+                    setToonFileName("");
+                  }}
+                  className="text-xs text-on-surface-muted hover:text-on-surface cursor-pointer"
+                >
+                  ← إعادة التحليل / رفع ملف آخر
+                </button>
+              ) : (
+                <div />
+              )}
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  onClick={() => {
+                    setIsImportModalOpen(false);
+                    setImportPreview(null);
+                    setToonInputText("");
+                    setToonFileName("");
+                  }}
+                  disabled={isImporting}
+                  className="px-4 py-2 rounded-lg text-xs text-on-surface-muted hover:text-on-surface hover:bg-white/5 transition-colors cursor-pointer"
+                >
+                  إلغاء
+                </button>
+                <button
+                  onClick={handleCommitImport}
+                  disabled={isImporting || !importPreview || importPreview.lessonGroups.length === 0}
+                  className="flex items-center gap-2 px-5 py-2 rounded-lg bg-primary text-[#0b0f19] font-bold text-xs hover:brightness-105 transition-all cursor-pointer shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isImporting ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>جارٍ الحفظ في قاعدة البيانات...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>تأكيد واستيراد إلى الوحدة</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
