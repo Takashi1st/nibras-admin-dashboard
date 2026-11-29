@@ -14,6 +14,7 @@ import {
   saveQuestion,
   deleteQuestion,
   batchSaveQuestions,
+  moveLesson,
 } from "@/lib/firestore-admin";
 import { generateSubjectExcelTemplate, downloadExcelFile } from "@/lib/excel-templates";
 import { parseExcelFile, ParseResult } from "@/lib/excel-importer";
@@ -57,10 +58,13 @@ import {
   AlertTriangle,
   Loader2,
   Copy,
+  ArrowRightLeft,
+  Calendar,
 } from "lucide-react";
 
 export default function UnifiedCurriculumPage() {
   const [selectedSubject, setSelectedSubject] = useState<SubjectName>("فقه");
+  const [selectedSemester, setSelectedSemester] = useState<number>(1);
   const [units, setUnits] = useState<Unit[]>([]);
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
@@ -75,11 +79,18 @@ export default function UnifiedCurriculumPage() {
   // Dialog / form states
   const [showAddUnit, setShowAddUnit] = useState(false);
   const [newUnitTitle, setNewUnitTitle] = useState("");
+  const [newUnitSemester, setNewUnitSemester] = useState<number>(1);
   const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
   const [editingUnitTitle, setEditingUnitTitle] = useState("");
+  const [editingUnitSemester, setEditingUnitSemester] = useState<number>(1);
 
   const [showAddLesson, setShowAddLesson] = useState<string | null>(null);
   const [newLessonTitle, setNewLessonTitle] = useState("");
+
+  // Move Lesson Modal State
+  const [movingLesson, setMovingLesson] = useState<{ unitId: string; lesson: Lesson } | null>(null);
+  const [targetMoveUnitId, setTargetMoveUnitId] = useState<string>("");
+  const [isMovingLesson, setIsMovingLesson] = useState(false);
 
   // Cards in currently open lesson
   const [cards, setCards] = useState<ExplanationCard[]>([]);
@@ -351,11 +362,12 @@ export default function UnifiedCurriculumPage() {
   async function handleAddUnit() {
     if (!newUnitTitle.trim()) return;
     try {
-      const unitId = await addUnit(selectedSubject, newUnitTitle.trim());
+      const unitId = await addUnit(selectedSubject, newUnitTitle.trim(), undefined, newUnitSemester);
       const newUnit: Unit = {
         id: unitId,
         title: newUnitTitle.trim(),
         order: units.length,
+        semester: newUnitSemester,
         lessons: [],
         subjectName: selectedSubject,
       };
@@ -366,6 +378,7 @@ export default function UnifiedCurriculumPage() {
       setSelectedLesson(null);
       setCards([]);
       setNewUnitTitle("");
+      setNewUnitSemester(selectedSemester);
       setShowAddUnit(false);
     } catch (e) {
       alert("حدث خطأ أثناء إضافة الوحدة");
@@ -375,13 +388,53 @@ export default function UnifiedCurriculumPage() {
   async function handleUpdateUnit(unitId: string) {
     if (!editingUnitTitle.trim()) return;
     try {
-      await updateUnit(selectedSubject, unitId, editingUnitTitle.trim());
+      await updateUnit(selectedSubject, unitId, editingUnitTitle.trim(), editingUnitSemester);
       setUnits((prev) =>
-        prev.map((u) => (u.id === unitId ? { ...u, title: editingUnitTitle.trim() } : u))
+        prev.map((u) =>
+          u.id === unitId
+            ? { ...u, title: editingUnitTitle.trim(), semester: editingUnitSemester }
+            : u
+        )
       );
       setEditingUnitId(null);
     } catch (e) {
       alert("حدث خطأ أثناء تعديل الوحدة");
+    }
+  }
+
+  async function handleMoveLessonSubmit() {
+    if (!movingLesson || !targetMoveUnitId) return;
+    if (movingLesson.unitId === targetMoveUnitId) {
+      alert("الدرس موجود بالفعل في هذه الوحدة");
+      return;
+    }
+
+    setIsMovingLesson(true);
+    try {
+      await moveLesson(
+        selectedSubject,
+        movingLesson.unitId,
+        targetMoveUnitId,
+        movingLesson.lesson.id
+      );
+
+      // Reload units to maintain order and structure
+      await loadUnits(selectedSubject, targetMoveUnitId);
+
+      // Update selected lesson if it was the one moved
+      if (selectedLesson?.id === movingLesson.lesson.id) {
+        setSelectedUnitId(targetMoveUnitId);
+      }
+
+      setMovingLesson(null);
+      setTargetMoveUnitId("");
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    } catch (err: any) {
+      console.error("Error moving lesson:", err);
+      alert(`حدث خطأ أثناء نقل الدرس: ${err.message || err}`);
+    } finally {
+      setIsMovingLesson(false);
     }
   }
 
@@ -731,10 +784,57 @@ export default function UnifiedCurriculumPage() {
                   <span className="text-xs font-bold text-on-surface">وحدات ودروس المنهج</span>
                 </div>
                 <button
-                  onClick={() => setShowAddUnit(true)}
+                  onClick={() => {
+                    setNewUnitSemester(selectedSemester);
+                    setShowAddUnit(true);
+                  }}
                   className="px-2 py-1 rounded-md bg-primary text-[#0b0f19] font-bold text-[11px] hover:brightness-105 cursor-pointer"
                 >
                   + وحدة جديدة
+                </button>
+              </div>
+
+              {/* Semester Tabs Switcher */}
+              <div className="flex rounded-lg bg-surface-container p-1 border border-white/5">
+                <button
+                  onClick={() => setSelectedSemester(1)}
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                    selectedSemester === 1
+                      ? "bg-primary text-[#0b0f19] shadow-sm"
+                      : "text-on-surface-muted hover:text-on-surface"
+                  }`}
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>الفصل الأول</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                      selectedSemester === 1
+                        ? "bg-[#0b0f19]/20 text-[#0b0f19]"
+                        : "bg-surface-high text-on-surface-muted"
+                    }`}
+                  >
+                    {units.filter((u) => (u.semester ?? 1) === 1).length}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setSelectedSemester(2)}
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                    selectedSemester === 2
+                      ? "bg-primary text-[#0b0f19] shadow-sm"
+                      : "text-on-surface-muted hover:text-on-surface"
+                  }`}
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>الفصل الثاني</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                      selectedSemester === 2
+                        ? "bg-[#0b0f19]/20 text-[#0b0f19]"
+                        : "bg-surface-high text-on-surface-muted"
+                    }`}
+                  >
+                    {units.filter((u) => (u.semester ?? 1) === 2).length}
+                  </span>
                 </button>
               </div>
 
@@ -748,19 +848,32 @@ export default function UnifiedCurriculumPage() {
                     onChange={(e) => setNewUnitTitle(e.target.value)}
                     className="w-full text-xs p-1.5 rounded bg-surface-low border border-white/10 text-on-surface focus:outline-none focus:border-primary"
                   />
-                  <div className="flex items-center justify-end gap-1.5">
-                    <button
-                      onClick={() => setShowAddUnit(false)}
-                      className="px-2 py-0.5 text-[11px] text-on-surface-muted"
-                    >
-                      إلغاء
-                    </button>
-                    <button
-                      onClick={handleAddUnit}
-                      className="px-2.5 py-0.5 bg-primary text-[#0b0f19] font-bold text-[11px] rounded"
-                    >
-                      حفظ
-                    </button>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1 text-[11px] text-on-surface-muted">
+                      <span>الفصل:</span>
+                      <select
+                        value={newUnitSemester}
+                        onChange={(e) => setNewUnitSemester(Number(e.target.value))}
+                        className="bg-surface-low text-xs border border-white/10 rounded px-1.5 py-0.5 text-on-surface"
+                      >
+                        <option value={1}>الفصل الأول</option>
+                        <option value={2}>الفصل الثاني</option>
+                      </select>
+                    </div>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        onClick={() => setShowAddUnit(false)}
+                        className="px-2 py-0.5 text-[11px] text-on-surface-muted"
+                      >
+                        إلغاء
+                      </button>
+                      <button
+                        onClick={handleAddUnit}
+                        className="px-2.5 py-0.5 bg-primary text-[#0b0f19] font-bold text-[11px] rounded"
+                      >
+                        حفظ
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -770,13 +883,27 @@ export default function UnifiedCurriculumPage() {
                 <div className="py-8 text-center text-xs text-on-surface-muted">
                   جاري جلب الوحدات...
                 </div>
-              ) : units.length === 0 ? (
-                <div className="py-8 text-center text-xs text-on-surface-muted">
-                  لا توجد وحدات بعد في مادة {selectedSubject}.
+              ) : units.filter((u) => (u.semester ?? 1) === selectedSemester).length === 0 ? (
+                <div className="py-8 text-center text-xs text-on-surface-muted space-y-2">
+                  <p>
+                    لا توجد وحدات بعد في مادة {selectedSubject} (
+                    {selectedSemester === 1 ? "الفصل الأول" : "الفصل الثاني"}).
+                  </p>
+                  <button
+                    onClick={() => {
+                      setNewUnitSemester(selectedSemester);
+                      setShowAddUnit(true);
+                    }}
+                    className="text-primary hover:underline text-[11px] font-semibold"
+                  >
+                    + أضف وحدة الآن
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-2 max-h-[70vh] overflow-y-auto pr-1">
-                  {units.map((unit, uIdx) => {
+                  {units
+                    .filter((u) => (u.semester ?? 1) === selectedSemester)
+                    .map((unit, uIdx) => {
                     const isExpanded = !!expandedUnits[unit.id];
                     const isEditing = editingUnitId === unit.id;
                     const isSelectedUnit = selectedUnitId === unit.id;
@@ -809,7 +936,7 @@ export default function UnifiedCurriculumPage() {
                             {isEditing ? (
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="flex items-center gap-1 flex-1"
+                                className="flex flex-col gap-1.5 flex-1"
                               >
                                 <input
                                   type="text"
@@ -817,12 +944,33 @@ export default function UnifiedCurriculumPage() {
                                   onChange={(e) => setEditingUnitTitle(e.target.value)}
                                   className="w-full text-xs p-1 rounded bg-[#0b0f19] border border-primary text-on-surface"
                                 />
-                                <button
-                                  onClick={() => handleUpdateUnit(unit.id)}
-                                  className="px-2 py-0.5 bg-primary text-[#0b0f19] text-[10px] font-bold rounded"
-                                >
-                                  حفظ
-                                </button>
+                                <div className="flex items-center justify-between gap-1">
+                                  <div className="flex items-center gap-1 text-[10px] text-on-surface-muted">
+                                    <span>الفصل:</span>
+                                    <select
+                                      value={editingUnitSemester}
+                                      onChange={(e) => setEditingUnitSemester(Number(e.target.value))}
+                                      className="bg-[#0b0f19] text-[10px] border border-white/10 rounded px-1 py-0.5 text-on-surface"
+                                    >
+                                      <option value={1}>فصل أول</option>
+                                      <option value={2}>فصل ثاني</option>
+                                    </select>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      onClick={() => setEditingUnitId(null)}
+                                      className="px-1.5 py-0.5 text-[10px] text-on-surface-muted"
+                                    >
+                                      إلغاء
+                                    </button>
+                                    <button
+                                      onClick={() => handleUpdateUnit(unit.id)}
+                                      className="px-2 py-0.5 bg-primary text-[#0b0f19] text-[10px] font-bold rounded"
+                                    >
+                                      حفظ
+                                    </button>
+                                  </div>
+                                </div>
                               </div>
                             ) : (
                               <div className="flex items-center gap-1.5 truncate">
@@ -867,8 +1015,10 @@ export default function UnifiedCurriculumPage() {
                                   setImportTargetUnitId(unit.id);
                                   setEditingUnitId(unit.id);
                                   setEditingUnitTitle(unit.title);
+                                  setEditingUnitSemester(unit.semester ?? 1);
                                 }}
                                 className="p-1 text-on-surface-muted hover:text-on-surface rounded cursor-pointer"
+                                title="تعديل الوحدة والفصل"
                               >
                                 <Edit2 className="w-3 h-3" />
                               </button>
@@ -921,24 +1071,39 @@ export default function UnifiedCurriculumPage() {
                                   <div
                                     key={lesson.id}
                                     onClick={() => selectLesson(unit.id, lesson)}
-                                    className={`flex items-center justify-between p-2 rounded-md text-xs transition-colors cursor-pointer ${
+                                    className={`flex items-center justify-between p-2 rounded-md text-xs transition-colors cursor-pointer group ${
                                       isSelected
                                         ? "bg-primary/15 text-primary font-bold border-r-2 border-primary"
                                         : "hover:bg-white/5 text-on-surface-muted hover:text-on-surface"
                                     }`}
                                   >
-                                    <span className="truncate max-w-[170px]">
+                                    <span className="truncate max-w-[150px]">
                                       {lesson.title}
                                     </span>
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleDeleteLesson(unit.id, lesson.id);
-                                      }}
-                                      className="p-1 text-on-surface-muted hover:text-error rounded"
-                                    >
-                                      <Trash2 className="w-3 h-3" />
-                                    </button>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setMovingLesson({ unitId: unit.id, lesson });
+                                          // Default target to any other unit
+                                          const otherUnits = units.filter((u) => u.id !== unit.id);
+                                          setTargetMoveUnitId(otherUnits[0]?.id || "");
+                                        }}
+                                        className="p-1 text-on-surface-muted hover:text-primary rounded opacity-80 hover:opacity-100 transition-opacity"
+                                        title="نقل الدرس إلى وحدة أو فصل آخر"
+                                      >
+                                        <ArrowRightLeft className="w-3 h-3" />
+                                      </button>
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleDeleteLesson(unit.id, lesson.id);
+                                        }}
+                                        className="p-1 text-on-surface-muted hover:text-error rounded"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    </div>
                                   </div>
                                 );
                               })
@@ -1647,6 +1812,107 @@ export default function UnifiedCurriculumPage() {
                   )}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Move Lesson Modal */}
+      {movingLesson && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
+          <div className="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/5 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-lg bg-primary/10 text-primary">
+                  <ArrowRightLeft className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-on-surface">نقل الدرس بين الوحدات والفصول</h3>
+                  <p className="text-[11px] text-on-surface-muted">
+                    مادة: {selectedSubject}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setMovingLesson(null)}
+                className="p-1 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-white/5"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="p-3 rounded-xl bg-surface-container/60 border border-white/5 space-y-1">
+                <span className="text-[11px] text-on-surface-muted">الدرس المراد نقله:</span>
+                <p className="font-bold text-on-surface">{movingLesson.lesson.title}</p>
+                <p className="text-[10px] text-primary">
+                  الوحدة الحالية: {units.find((u) => u.id === movingLesson.unitId)?.title || "غير معروف"} (
+                  {(units.find((u) => u.id === movingLesson.unitId)?.semester ?? 1) === 1
+                    ? "الفصل الأول"
+                    : "الفصل الثاني"}
+                  )
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-bold text-on-surface block">
+                  اختر الوحدة المستهدفة (مع الفصل التابع لها):
+                </label>
+                {units.filter((u) => u.id !== movingLesson.unitId).length === 0 ? (
+                  <p className="text-amber-400 text-[11px] bg-amber-400/10 p-2.5 rounded-lg border border-amber-400/20">
+                    لا توجد وحدات أخرى متاحة في هذه المادة للنقل إليها. يرجى إنشاء وحدة جديدة أولاً في الفصل المستهدف.
+                  </p>
+                ) : (
+                  <select
+                    value={targetMoveUnitId}
+                    onChange={(e) => setTargetMoveUnitId(e.target.value)}
+                    className="w-full text-xs p-2.5 rounded-lg bg-[#0b0f19] border border-white/10 text-on-surface focus:outline-none focus:border-primary"
+                  >
+                    <option value="" disabled>
+                      -- اختر الوحدة المستهدفة --
+                    </option>
+                    {units
+                      .filter((u) => u.id !== movingLesson.unitId)
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {(u.semester ?? 1) === 1 ? "【فصل أول】" : "【فصل ثاني】"} {u.title} (
+                          {u.lessons.length} دروس)
+                        </option>
+                      ))}
+                  </select>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/5">
+              <button
+                onClick={() => setMovingLesson(null)}
+                className="px-3.5 py-1.5 rounded-lg text-xs text-on-surface-muted hover:text-on-surface hover:bg-white/5 transition-colors"
+                disabled={isMovingLesson}
+              >
+                إلغاء
+              </button>
+              <button
+                onClick={handleMoveLessonSubmit}
+                disabled={
+                  isMovingLesson ||
+                  !targetMoveUnitId ||
+                  targetMoveUnitId === movingLesson.unitId
+                }
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-primary text-[#0b0f19] font-bold text-xs hover:brightness-105 transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isMovingLesson ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>جارٍ النقل...</span>
+                  </>
+                ) : (
+                  <>
+                    <ArrowRightLeft className="w-3.5 h-3.5" />
+                    <span>تأكيد نقل الدرس</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
         </div>

@@ -26,14 +26,14 @@ import {
 } from "@/types";
 
 export const SUBJECTS_LIST: { name: SubjectName; path: "sharia" | "arabic"; title: string; color: string }[] = [
-  { name: "فقه", path: "sharia", title: "الفقه المذهبي", color: "#10b981" },
-  { name: "تفسير", path: "sharia", title: "التفسير وعلوم القرآن", color: "#06b6d4" },
-  { name: "حديث", path: "sharia", title: "الحديث الشريف وعلومه", color: "#f59e0b" },
-  { name: "توحيد", path: "sharia", title: "التوحيد والعقيدة", color: "#8b5cf6" },
-  { name: "نحو", path: "arabic", title: "النحو وقواعد الإعراب", color: "#3b82f6" },
-  { name: "صرف", path: "arabic", title: "الصرف والميزان الصرفي", color: "#ec4899" },
-  { name: "بلاغة", path: "arabic", title: "البلاغة والبيان", color: "#14b8a6" },
-  { name: "أدب", path: "arabic", title: "الأدب والنصوص والمطالعة", color: "#f97316" },
+  { name: "حديث", path: "sharia", title: "حديث", color: "#f59e0b" },
+  { name: "فقه", path: "sharia", title: "فقه", color: "#10b981" },
+  { name: "تفسير", path: "sharia", title: "تفسير", color: "#06b6d4" },
+  { name: "توحيد", path: "sharia", title: "توحيد", color: "#8b5cf6" },
+  { name: "نحو", path: "arabic", title: "نحو", color: "#3b82f6" },
+  { name: "صرف", path: "arabic", title: "صرف", color: "#ec4899" },
+  { name: "أدب", path: "arabic", title: "ادب ونصوص", color: "#f97316" },
+  { name: "بلاغة", path: "arabic", title: "بلاغه", color: "#14b8a6" },
 ];
 
 // ==========================================
@@ -120,6 +120,7 @@ export async function getUnitsForSubject(subjectName: SubjectName): Promise<Unit
         id: unitDoc.id,
         title: uData.title || "",
         order: uData.order ?? 0,
+        semester: Number(uData.semester) === 2 ? 2 : 1,
         lessons,
         subjectName,
       });
@@ -133,7 +134,7 @@ export async function getUnitsForSubject(subjectName: SubjectName): Promise<Unit
   }
 }
 
-export async function addUnit(subjectName: SubjectName, title: string, customId?: string): Promise<string> {
+export async function addUnit(subjectName: SubjectName, title: string, customId?: string, semester: number = 1): Promise<string> {
   const subjectRef = doc(db, "subjects", subjectName);
   await setDoc(subjectRef, { name: subjectName }, { merge: true });
 
@@ -145,14 +146,19 @@ export async function addUnit(subjectName: SubjectName, title: string, customId?
   await setDoc(unitRef, {
     title,
     order: count,
+    semester: semester === 2 ? 2 : 1,
   }, { merge: true });
 
   return unitId;
 }
 
-export async function updateUnit(subjectName: SubjectName, unitId: string, title: string): Promise<void> {
+export async function updateUnit(subjectName: SubjectName, unitId: string, title: string, semester?: number): Promise<void> {
   const unitRef = doc(db, "subjects", subjectName, "units", unitId);
-  await updateDoc(unitRef, { title });
+  const dataToUpdate: Record<string, any> = { title };
+  if (semester !== undefined) {
+    dataToUpdate.semester = semester === 2 ? 2 : 1;
+  }
+  await updateDoc(unitRef, dataToUpdate);
 }
 
 export async function deleteUnit(subjectName: SubjectName, unitId: string): Promise<void> {
@@ -197,6 +203,60 @@ export async function saveLesson(
 export async function deleteLesson(subjectName: SubjectName, unitId: string, lessonId: string): Promise<void> {
   const lessonRef = doc(db, "subjects", subjectName, "units", unitId, "lessons", lessonId);
   await deleteDoc(lessonRef);
+}
+
+export async function moveLesson(
+  subjectName: SubjectName,
+  sourceUnitId: string,
+  targetUnitId: string,
+  lessonId: string
+): Promise<void> {
+  if (sourceUnitId === targetUnitId) return;
+
+  const sourceLessonRef = doc(db, "subjects", subjectName, "units", sourceUnitId, "lessons", lessonId);
+  const sourceSnap = await getDoc(sourceLessonRef);
+  if (!sourceSnap.exists()) {
+    throw new Error("الدرس غير موجود في الوحدة المصدر");
+  }
+
+  const lessonData = sourceSnap.data();
+
+  // Make sure target unit exists
+  const targetUnitRef = doc(db, "subjects", subjectName, "units", targetUnitId);
+  const targetUnitSnap = await getDoc(targetUnitRef);
+  if (!targetUnitSnap.exists()) {
+    throw new Error("الوحدة المستهدفة غير موجودة");
+  }
+
+  // Get count in target unit for ordering
+  const targetLessonsSnap = await getDocs(collection(targetUnitRef, "lessons"));
+  const newOrder = targetLessonsSnap.size;
+
+  // Set in target unit
+  const targetLessonRef = doc(targetUnitRef, "lessons", lessonId);
+  await setDoc(targetLessonRef, {
+    ...lessonData,
+    order: newOrder,
+  });
+
+  // Delete from source unit
+  await deleteDoc(sourceLessonRef);
+
+  // Update questions referencing unitId
+  try {
+    const qSnap = await getDocs(
+      query(collection(db, "questions"), where("lessonId", "==", lessonId))
+    );
+    const targetUnitTitle = targetUnitSnap.data()?.title || "";
+    for (const qDoc of qSnap.docs) {
+      await updateDoc(qDoc.ref, {
+        unitId: targetUnitId,
+        unitTitle: targetUnitTitle,
+      });
+    }
+  } catch (err) {
+    console.warn("Could not update questions unit reference:", err);
+  }
 }
 
 // ==========================================

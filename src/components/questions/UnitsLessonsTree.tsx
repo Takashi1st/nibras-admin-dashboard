@@ -14,6 +14,7 @@ import {
   FolderOpen,
   FoldHorizontal,
   UnfoldHorizontal,
+  Calendar,
 } from "lucide-react";
 
 interface Props {
@@ -41,6 +42,7 @@ export function UnitsLessonsTree({
   onQuickAddQuestion,
   questions,
 }: Props) {
+  const [selectedSemester, setSelectedSemester] = useState<number>(1);
   // Accordion state
   const [expandedUnits, setExpandedUnits] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
@@ -127,16 +129,62 @@ export function UnitsLessonsTree({
             </button>
           </div>
         </div>
+        {/* Semester Filter Tabs */}
+        <div className="flex rounded-lg bg-surface-container p-1 border border-outline-variant/20">
+          <button
+            onClick={() => setSelectedSemester(1)}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1 rounded-md text-[11px] font-bold transition-all ${
+              selectedSemester === 1
+                ? "bg-primary text-surface-lowest shadow-sm"
+                : "text-on-surface-variant hover:text-on-surface"
+            }`}
+          >
+            <Calendar className="w-3 h-3" />
+            <span>الفصل الأول</span>
+            <span
+              className={`text-[9px] px-1.5 py-0.2 rounded-full ${
+                selectedSemester === 1
+                  ? "bg-surface-lowest/20 text-surface-lowest"
+                  : "bg-surface-high text-on-surface-variant"
+              }`}
+            >
+              {units.filter((u) => (u.semester ?? 1) === 1).length}
+            </span>
+          </button>
+          <button
+            onClick={() => setSelectedSemester(2)}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1 rounded-md text-[11px] font-bold transition-all ${
+              selectedSemester === 2
+                ? "bg-primary text-surface-lowest shadow-sm"
+                : "text-on-surface-variant hover:text-on-surface"
+            }`}
+          >
+            <Calendar className="w-3 h-3" />
+            <span>الفصل الثاني</span>
+            <span
+              className={`text-[9px] px-1.5 py-0.2 rounded-full ${
+                selectedSemester === 2
+                  ? "bg-surface-lowest/20 text-surface-lowest"
+                  : "bg-surface-high text-on-surface-variant"
+              }`}
+            >
+              {units.filter((u) => (u.semester ?? 1) === 2).length}
+            </span>
+          </button>
+        </div>
       </div>
 
       {/* Units List */}
       <div className="space-y-2.5">
-        {units.length === 0 ? (
+        {units.filter((u) => (u.semester ?? 1) === selectedSemester).length === 0 ? (
           <div className="py-8 text-center text-xs text-outline">
-            لا توجد وحدات بعد في مادة {selectedSubject}.
+            لا توجد وحدات بعد في مادة {selectedSubject} (
+            {selectedSemester === 1 ? "الفصل الأول" : "الفصل الثاني"}).
           </div>
         ) : (
-          units.map((unit, uIdx) => {
+          units
+            .filter((u) => (u.semester ?? 1) === selectedSemester)
+            .map((unit, uIdx) => {
             const isExpanded = !!expandedUnits[unit.id];
             const unitQCount = getUnitQuestionCount(unit);
             const isUnitSelected = selectedUnitId === unit.id && !selectedLessonId && !showAllSubjectQuestions;

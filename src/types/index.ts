@@ -60,6 +60,7 @@ export interface Unit {
   id: string;
   title: string;
   order: number;
+  semester?: number; // 1: الفصل الدراسي الأول, 2: الفصل الدراسي الثاني
   lessons: Lesson[];
   subjectName?: SubjectName;
 }
