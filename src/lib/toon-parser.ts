@@ -7,6 +7,128 @@ import {
 import { ParseResult, ParsedLessonGroup } from "./excel-importer";
 
 /**
+ * Generates an AI prompt & ready-to-fill TOON schema dedicated ONLY to generating questions for a specific lesson
+ */
+export function generateLessonQuestionsToonPrompt(
+  subjectName: SubjectName,
+  unitTitle: string,
+  lessonTitle: string
+): string {
+  return `أنت خبير قياس وتقويم ومناهج أزهرية متخصص في بناء بنوك الأسئلة التفاعلية لتطبيق "نبراس الأزهر".
+مهمتك: قراءة صفحات ومحتوى درس (${lessonTitle}) التابع لوحدة (${unitTitle}) في مادة (${subjectName})، واستخراج بنك أسئلة تدريبية واختبارات شاملة للدرس حصراً.
+
+=====================================================================
+⚠️ تنبيهات جوهرية وإلزامية (يرجى التركيز الشديد):
+=====================================================================
+1. هذا الملف مخصص للأسئلة فقط لهذا الدرس المحدد (${lessonTitle}). لا تضع جدول بطاقات الشرح cards، بل جدول الأسئلة questions فقط.
+2. التفرقة الحاسمة بين [نص التوجيه - instruction] و [نص السؤال الفعلي - question_text]:
+   - (instruction): هو صيغة الأمر أو التوجيه العام الموجه للطالب في أعلى الشاشة بحسب نوع السؤال (مثال: "اختر الإجابة الصحيحة مما يلي:", "هل العبارة الآتية صحيحة أم خاطئة؟", "رتّب المقاطع الآتية ترتيباً صحيحاً:").
+   - (question_text): هو متن السؤال أو المسألة أو القضية أو الجملة المطلوب حلها (مثال: "ما حكم التطهر بالماء المتغير بطاهر؟", "النية شرط لصحة الصلاة", "رجل صلى ونسي الوضوء فما حكم صلاته؟").
+   - ⛔ يُمنع منعاً باتاً وضع نص التوجيه في خانة متن السؤال، أو وضع عنوان الدرس كمتن سؤال!
+3. الفاصل المعتمد بين العناصر والقوائم هو (||) حصراً.
+4. الالتزام الصارم بكل حقل وقيمته وفق دليل أنواع الأسئلة أدناه.
+
+=====================================================================
+📋 دليل أنواع الأسئلة وقواعد ملء كل سؤال للذكاء الاصطناعي:
+=====================================================================
+
+1. اختيار من متعدد (mcq):
+   - type: mcq
+   - difficulty: سهل أو متوسط أو صعب
+   - instruction: "اختر الإجابة الصحيحة من بين البدائل التالية:"
+   - question_text: نص السؤال كاملاً بأسلوب واضح ومباشر.
+   - options: أربعة خيارات دقيقة ومتباينة مفصولة بـ || (مثال: "فرض || سنة مؤكدة || مستحب || مباح")
+   - answer: الخيار الصحيح حرفياً ومطابق تماماً لأحد الخيارات الأربعة.
+   - explanation: تعليل علمي أزهري رصين لسبب صحة هذا الخيار.
+
+2. صح أم خطأ (true_false):
+   - type: true_false
+   - difficulty: سهل أو متوسط
+   - instruction: "هل العبارة التالية صحيحة أم خاطئة؟"
+   - question_text: عبارة خبرية متماسكة تحتمل الصدق أو الكذب (لا تكتب سؤالاً، بل جملة خبرية).
+   - options: "صواب || خطأ"
+   - answer: "صواب" أو "خطأ"
+   - explanation: بيان سبب الصواب أو تصويب الخطأ مع التعليل الشرعي/اللغوي.
+
+3. مسألة وسيناريو ونازلة فقهية / تطبيقية (scenario):
+   - type: scenario
+   - difficulty: متوسط أو صعب
+   - instruction: "اقرأ الموقف التالي ثم استنبط الحكم الأزهري المعتمد:"
+   - question_text: سرد واقعة عملية أو موقف واقعي (مثال: "توضأ شخص بماء وقعت فيه قطرة عصير فلم يتغير لونه ولا طعمه ولا ريحه، وصلى به..").
+   - options: أربعة حلول أو أحكام محتملة مفصولة بـ ||
+   - answer: الحكم الصحيح الفاصل المطابق لأحد الخيارات.
+   - explanation: التأصيل الفقهي والعلة الشرعية للحكم.
+
+4. أكمل الفراغ (fill_blank):
+   - type: fill_blank
+   - difficulty: سهل أو متوسط
+   - instruction: "امْلأ الفراغ بالكلمة المناسبة:"
+   - question_text: الجملة وبها علامة الفراغ ___ في الموضع المناسب (مثال: "الماء المستعمل هو ما رُفع به ___").
+   - options: الكلمة الصحيحة وثلاث مشتتات قريبة منها مفصولة بـ || (مثال: "حدث || خبث || نجس || شك")
+   - answer: الكلمة الصحيحة التي تسد الفراغ بدقة.
+   - explanation: المعنى المتمم للتعريف أو القاعدة.
+
+5. صوّب الخطأ (spot_error):
+   - type: spot_error
+   - difficulty: متوسط أو صعب
+   - instruction: "حدّد الكلمة الخاطئة في العبارة التالية وصوّبها:"
+   - question_text: الجملة الأصلية التي تحتوي على كلمة واحدة خاطئة أو ضبط نحوي خاطئ.
+   - options: نفس الجملة كاملة.
+   - answer: بصيغة: الكلمة_الخاطئة => الكلمة_الصحيحة (مثال: "المستعمل => المتنجس" أو "مرفوعاً => منصوباً").
+   - explanation: بيان سبب الخطأ والوجه الصواب لغوياً أو حكمياً.
+
+6. طابق ووصل (matching):
+   - type: matching
+   - difficulty: متوسط
+   - instruction: "طابق المصطلحات بما يناسبها من أحكام وتعريفات:"
+   - question_text: عنوان المطابقة (مثال: "صل كل مصطلح فقهي بحكمه الشرعي المعتمد:").
+   - options: أزواج المطابقة بصيغة: الطرف_الأول => الطرف_الثاني مفصولة بـ || (من 3 إلى 4 أزواج).
+   - answer: نفس الأزواج الصحيحة تماماً: الطرف_الأول => الطرف_الثاني || الطرف_الثالث => الطرف_الرابع
+   - explanation: تلخيص للعلاقة والربط بين المصطلحات والمفاهيم.
+
+7. ترتيب المقاطع والكلمات (rearrangement):
+   - type: rearrangement
+   - difficulty: متوسط
+   - instruction: "رتّب المقاطع التالية ترتيباً صحيحاً لتكوين نص متكامل:"
+   - question_text: موضوع الترتيب (مثال: "رتب مقاطع الحديث الشريف / تعريف علم التوحيد:").
+   - options: المقاطع مجزأة إلى (3 أو 4 أجزاء ذات معنى فقط - ممنوع التقطيع المفرط كلمة بكلمة) مفصولة بـ ||.
+   - answer: المقاطع بالترتيب الصحيح التام مفصولة بـ ||.
+   - explanation: النص كاملاً مرتباً وسياقه الأزهري.
+
+8. تصنيف المجموعات (sorting):
+   - type: sorting
+   - difficulty: متوسط أو صعب
+   - instruction: "صنّف المسائل الآتية إلى مجموعتيها المناسبتين:"
+   - question_text: موضوع التصنيف (مثال: "صنف الأفعال الآتية إلى ما يبطل الصلاة وما لا يبطلها:").
+   - options: اسم الفئتين أو المجموعتين فقط مفصولتين بـ || (مثال: "مبطلات الصلاة || مكروهات الصلاة").
+   - answer: توزيع العناصر على الفئتين بصيغة: العنصر => الفئة || العنصر => الفئة
+   - explanation: معيار وقاعدة التفريق بين المجموعتين.
+
+9. معنى المفردة والمصطلح (word_meaning):
+   - type: word_meaning
+   - difficulty: سهل أو متوسط
+   - instruction: "بيّن معنى المفردة أو المصطلح المذكور:"
+   - question_text: اللفظة أو المفردة المراد بيان معناها.
+   - options: أربعة معانٍ محتملة مفصولة بـ ||.
+   - answer: المعنى اللغوي أو الاصطلاحي الصحيح.
+   - explanation: الأصل الاشتقاقي للمفردة وشاهدها.
+
+=====================================================================
+التنسيق البرمجي النهائي المطلوب حصراً (TOON Format):
+=====================================================================
+أخرج جدول الأسئلة فقط بدون أي مقدمات أو خاتمات خارج الجدول، وكل خانة محاطة بعلامتي تنصيص:
+
+questions[N]{lesson_title,type,difficulty,instruction,question_text,options,answer,explanation}:
+  "${lessonTitle}",mcq,easy,"اختر الإجابة الصحيحة من بين البدائل التالية:","ما هو الحكم الفقهي المعتمد في التطهر بالماء المطلق؟","طاهر مطهر غير مكروه || طاهر غير مطهر || نجس محرم || مكروه تحريماً","طاهر مطهر غير مكروه","لأنه الباقي على أصل خلقته ولم يسلبه شيء طهوريته"
+  "${lessonTitle}",true_false,easy,"هل العبارة التالية صحيحة أم خاطئة؟","الماء المستعمل في رفع حدث طاهر في نفسه مطهر لغيره عند جمهور الفقهاء.","صواب || خطأ","خطأ","الماء المستعمل طاهر في نفسه غير مطهر لغيره عند جمهور أئمة المذاهب"
+  "${lessonTitle}",fill_blank,medium,"امْلأ الفراغ بالكلمة المناسبة:","الماء الذي تغير لونه أو طعمه بمخالطة النجاسة يسمى بالماء ___ وهو محرم الاستعمال.","المتنجس || المستعمل || الآجن || الراكد","المتنجس","الماء المتنجس هو ما حلت فيه نجاسة فغيرت أحد أوصافه"
+  "${lessonTitle}",matching,medium,"طابق المصطلحات بما يناسبها من أحكام وتعريفات:","صل كل قسم من أقسام المياه بحكمه الشرعي:","الماء المطلق => طاهر مطهر غير مكروه || الماء المستعمل => طاهر في نفسه غير مطهر || الماء المتنجس => نجس يحرم التطهر به","الماء المطلق => طاهر مطهر غير مكروه || الماء المستعمل => طاهر في نفسه غير مطهر || الماء المتنجس => نجس يحرم التطهر به","أقسام المياه وأحكامها الفقهية المعتمدة"
+  "${lessonTitle}",spot_error,hard,"حدّد الكلمة الخاطئة في العبارة التالية وصوّبها:","الماء المستعمل هو ما لاقى نجاسة فغيّرت أحد أوصافه الثلاثة.","الماء المستعمل هو ما لاقى نجاسة فغيّرت أحد أوصافه الثلاثة.","المستعمل => المتنجس","الماء الذي يلاقي النجاسة فيتغير هو المتنجس، أما المستعمل فهو ما رُفع به حدث"
+  "${lessonTitle}",rearrangement,medium,"رتّب المقاطع التالية ترتيباً صحيحاً لتكوين نص متكامل:","رتب أجزاء التعريف الأزهري للماء المطلق:","هو الماء الباقي || على أصل خلقته || حقيقة أو حكماً","هو الماء الباقي || على أصل خلقته || حقيقة أو حكماً","التعريف المعتمد في كتب المذهب بالأزهر"
+`;
+}
+
+/**
  * Generates an AI prompt & ready-to-fill TOON schema dedicated to a subject and unit
  */
 function generateHadithToonPrompt(unitTitle: string): string {
@@ -342,17 +464,41 @@ export function parseToonText(
       const parts = parseCsvLine(line);
       if (parts.length < 4) continue;
 
-      const [
-        lessonTitle,
-        rawType,
-        difficulty = "متوسط",
-        instruction = "",
-        rawOptions = "",
-        answer = "",
-        explanation = "",
-      ] = parts;
+      let lessonTitle = "";
+      let rawType = "mcq";
+      let difficulty = "متوسط";
+      let instruction = "";
+      let rawQuestionText = "";
+      let rawOptions = "";
+      let answer = "";
+      let explanation = "";
 
-      if (!instruction && !answer) continue;
+      // Support 8-column format: lesson_title, type, difficulty, instruction, question_text, options, answer, explanation
+      if (parts.length >= 8) {
+        [
+          lessonTitle,
+          rawType,
+          difficulty = "متوسط",
+          instruction = "",
+          rawQuestionText = "",
+          rawOptions = "",
+          answer = "",
+          explanation = "",
+        ] = parts;
+      } else {
+        // Fallback for 7-column format: lesson_title, type, difficulty, question_text, options, answer, explanation
+        [
+          lessonTitle,
+          rawType,
+          difficulty = "متوسط",
+          rawQuestionText = "",
+          rawOptions = "",
+          answer = "",
+          explanation = "",
+        ] = parts;
+      }
+
+      if (!rawQuestionText && !instruction && !answer) continue;
 
       let type: QuestionType = "mcq";
       const normType = rawType.toLowerCase();
@@ -374,6 +520,31 @@ export function parseToonText(
         type = "word_meaning";
       }
 
+      let defaultInstruction = "اختر الإجابة الصحيحة من بين الخيارات التالية:";
+      let questionContent = rawQuestionText || instruction;
+
+      if (type === "spot_error") {
+        defaultInstruction = "حدّد الكلمة الخاطئة في العبارة التالية وصوّب ضبطها:";
+      } else if (type === "sorting") {
+        defaultInstruction = "صنّف المسائل التالية إلى مجموعتيها المناسبتين:";
+      } else if (type === "true_false") {
+        defaultInstruction = "هل العبارة التالية صحيحة أم خاطئة؟";
+      } else if (type === "rearrangement") {
+        defaultInstruction = "رتّب الكلمات أو المقاطع التالية ترتيباً صحيحاً:";
+      } else if (type === "fill_blank") {
+        defaultInstruction = "امْلأ الفراغ بالكلمة المناسبة:";
+      } else if (type === "matching") {
+        defaultInstruction = "طابق المصطلحات بما يناسبها من أحكام وتعريفات:";
+      } else if (type === "scenario") {
+        defaultInstruction = "اقرأ الموقف التالي ثم استنبط الحكم الأزهري المعتمد:";
+      } else if (type === "word_meaning") {
+        defaultInstruction = "بيّن معنى المفردة أو المصطلح المذكور:";
+      }
+
+      // If instruction is given and separate from questionContent, use it; otherwise fallback to default
+      const finalInstruction = instruction && rawQuestionText ? instruction : defaultInstruction;
+      const finalQuestion = rawQuestionText || questionContent;
+
       const data: Record<string, any> = {
         difficulty,
         explanation,
@@ -394,13 +565,13 @@ export function parseToonText(
           correctIndex = !isNaN(parsedNum) && parsedNum >= 0 && parsedNum < options.length ? parsedNum : 0;
         }
 
-        data.question = instruction;
+        data.question = finalQuestion;
         data.options = options;
         data.correctIndex = correctIndex;
       } else if (type === "true_false") {
         const isCorrect = ["صواب", "صح", "true", "نعم", "1"].includes(answer.toLowerCase());
-        data.question = instruction;
-        data.statement = instruction;
+        data.question = finalQuestion;
+        data.statement = finalQuestion;
         data.answer = isCorrect;
         data.options = ["صواب", "خطأ"];
         data.correctIndex = isCorrect ? 0 : 1;
@@ -412,13 +583,13 @@ export function parseToonText(
           : answer.split(" ").map((w: string) => w.trim()).filter(Boolean);
 
         const sentence = words.join(" ");
-        data.instruction = instruction;
+        data.instruction = finalInstruction;
         data.sentence = sentence;
         data.targetSentence = sentence;
         data.correct = words;
         data.pool = [...words].sort(() => Math.random() - 0.5);
       } else if (type === "fill_blank") {
-        let sentence = instruction;
+        let sentence = finalQuestion;
         const options = splitListItems(rawOptions);
         if (!options.includes(answer) && answer) {
           options.push(answer);
@@ -458,7 +629,7 @@ export function parseToonText(
         } else {
           correctWord = answer;
         }
-        data.sentence = rawOptions || instruction;
+        data.sentence = finalQuestion || rawOptions;
         data.incorrectWord = incorrectWord || "الخطأ";
         data.correctWord = correctWord;
       } else if (type === "sorting") {
@@ -472,7 +643,8 @@ export function parseToonText(
         data.categories = categories;
         data.items = items;
       } else {
-        data.instruction = instruction;
+        data.instruction = finalInstruction;
+        data.question = finalQuestion;
         data.answer = answer;
         data.options = splitListItems(rawOptions);
       }
@@ -481,7 +653,7 @@ export function parseToonText(
         id: `q_toon_${Date.now()}_${lineIndex}_${Math.random().toString(36).substring(2, 6)}`,
         lessonId: "",
         type,
-        instruction: instruction || answer,
+        instruction: finalInstruction,
         data,
         subjectName: defaultSubject,
         unitId: defaultUnitId,

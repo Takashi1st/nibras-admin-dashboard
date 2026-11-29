@@ -18,7 +18,11 @@ import {
 } from "@/lib/firestore-admin";
 import { generateSubjectExcelTemplate, downloadExcelFile } from "@/lib/excel-templates";
 import { parseExcelFile, ParseResult } from "@/lib/excel-importer";
-import { generateToonPromptTemplate, parseToonText } from "@/lib/toon-parser";
+import {
+  generateToonPromptTemplate,
+  generateLessonQuestionsToonPrompt,
+  parseToonText,
+} from "@/lib/toon-parser";
 import { parseDslToCards, serializeCardsToDsl } from "@/lib/dsl-converter";
 import { CardTypePickerModal } from "@/components/curriculum/CardTypePickerModal";
 import { CardEditorItem } from "@/components/curriculum/CardEditorItem";
@@ -107,6 +111,14 @@ export default function UnifiedCurriculumPage() {
   const [loadingQuestions, setLoadingQuestions] = useState(false);
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<QuizQuestion | null>(null);
+
+  // Dedicated Lesson TOON Questions Import Modal
+  const [isLessonToonModalOpen, setIsLessonToonModalOpen] = useState(false);
+  const [lessonToonInput, setLessonToonInput] = useState("");
+  const [isImportingLessonQuestions, setIsImportingLessonQuestions] = useState(false);
+  const [downloadedLessonToon, setDownloadedLessonToon] = useState(false);
+  const [copiedLessonToon, setCopiedLessonToon] = useState(false);
+  const lessonToonFileInputRef = useRef<HTMLInputElement>(null);
 
   // Contextual Excel & TOON Template & Import States
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -677,6 +689,87 @@ export default function UnifiedCurriculumPage() {
       alert("حدث خطأ أثناء حذف السؤال");
     }
   }
+
+  // Handle Download TOON Questions Prompt for CURRENT LESSON
+  const handleDownloadLessonQuestionsToonPrompt = () => {
+    if (!selectedLesson) return;
+    const unitTitle = currentUnit ? currentUnit.title : "الوحدة الحالية";
+    const text = generateLessonQuestionsToonPrompt(selectedSubject, unitTitle, selectedLesson.title);
+    const safeLessonName = selectedLesson.title.replace(/[\/\\?%*:|"<>]/g, "_").replace(/\s+/g, "_");
+    const blob = new Blob(["\uFEFF" + text], { type: "text/plain;charset=utf-8" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `أسئلة_TOON_${selectedSubject}_${safeLessonName}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+    setDownloadedLessonToon(true);
+    setTimeout(() => setDownloadedLessonToon(false), 3000);
+  };
+
+  const handleCopyLessonQuestionsToonPrompt = () => {
+    if (!selectedLesson) return;
+    const unitTitle = currentUnit ? currentUnit.title : "الوحدة الحالية";
+    const text = generateLessonQuestionsToonPrompt(selectedSubject, unitTitle, selectedLesson.title);
+    navigator.clipboard.writeText(text);
+    setCopiedLessonToon(true);
+    setTimeout(() => setCopiedLessonToon(false), 3000);
+  };
+
+  // Commit TOON questions strictly scoped to the active lesson
+  const handleCommitLessonToonQuestions = async () => {
+    if (!selectedLesson || !selectedUnitId || !lessonToonInput.trim()) return;
+
+    setIsImportingLessonQuestions(true);
+    try {
+      const parsed = parseToonText(
+        lessonToonInput,
+        selectedSubject,
+        selectedUnitId,
+        currentUnit?.title
+      );
+
+      if (parsed.errors.length > 0) {
+        alert(`أخطاء في التنسيق:\n${parsed.errors.join("\n")}`);
+        setIsImportingLessonQuestions(false);
+        return;
+      }
+
+      if (parsed.allQuestions.length === 0) {
+        alert("لم يتم العثور على أي أسئلة في النص المدخل. تأكد من وجود قسم questions[N]{...}");
+        setIsImportingLessonQuestions(false);
+        return;
+      }
+
+      // STRICT SCOPING: Every question is forcefully attached to this exact lesson and unit!
+      const questionsToSave: QuizQuestion[] = parsed.allQuestions.map((q) => ({
+        ...q,
+        lessonId: selectedLesson.id,
+        lessonTitle: selectedLesson.title,
+        unitId: selectedUnitId,
+        unitTitle: currentUnit?.title,
+        subjectName: selectedSubject,
+      }));
+
+      await batchSaveQuestions(questionsToSave);
+
+      // Refresh lesson questions
+      const updatedQuestions = await getAllQuestions(selectedSubject);
+      setLessonQuestions(updatedQuestions.filter((q) => q.lessonId === selectedLesson.id));
+
+      setLessonToonInput("");
+      setIsLessonToonModalOpen(false);
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    } catch (err: any) {
+      console.error("Error saving lesson TOON questions:", err);
+      alert(`حدث خطأ أثناء حفظ الأسئلة: ${err.message || err}`);
+    } finally {
+      setIsImportingLessonQuestions(false);
+    }
+  };
 
   const currentUnit = units.find((u) => u.id === selectedUnitId);
 
@@ -1273,20 +1366,40 @@ export default function UnifiedCurriculumPage() {
                 {/* TAB 2: LESSON QUESTIONS */}
                 {activeTab === "questions" && (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-on-surface-muted">
-                        الأسئلة والاختبارات المرتبطة بهذا الدرس تحديداً:
-                      </span>
-                      <button
-                        onClick={() => {
-                          setEditingQuestion(null);
-                          setQuestionModalOpen(true);
-                        }}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-[#0b0f19] font-bold text-xs hover:brightness-105 transition-all cursor-pointer shadow-sm"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>+ إضافة سؤال جديد للدرس عبر المعالج</span>
-                      </button>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-surface-container/40 border border-white/5">
+                      <div>
+                        <span className="text-xs font-bold text-on-surface block">
+                          بنك أسئلة الدرس: {selectedLesson.title}
+                        </span>
+                        <span className="text-[11px] text-on-surface-muted">
+                          جميع الأسئلة المضافة هنا ستكون مقيدة بهذا الدرس حصراً ولن تختلط بأي درس آخر.
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {/* 1. Add Question Manually via Wizard */}
+                        <button
+                          onClick={() => {
+                            setEditingQuestion(null);
+                            setQuestionModalOpen(true);
+                          }}
+                          className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-high hover:bg-surface-highest text-on-surface text-xs font-semibold transition-all cursor-pointer border border-white/10"
+                          title="إضافة سؤال واحد يدوياً عبر المعالج"
+                        >
+                          <Plus className="w-3.5 h-3.5 text-primary" />
+                          <span>إضافة عادية (معالج)</span>
+                        </button>
+
+                        {/* 2. Import TOON Questions specifically for this lesson */}
+                        <button
+                          onClick={() => setIsLessonToonModalOpen(true)}
+                          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-[#0b0f19] font-bold text-xs hover:brightness-105 transition-all cursor-pointer shadow-sm"
+                          title="استيراد وتوليد أسئلة هذا الدرس بصيغة TOON المتقدمة"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>استيراد أسئلة TOON للدرس</span>
+                        </button>
+                      </div>
                     </div>
 
                     {loadingQuestions ? (
@@ -1294,20 +1407,33 @@ export default function UnifiedCurriculumPage() {
                         جاري جلب أسئلة الدرس...
                       </div>
                     ) : lessonQuestions.length === 0 ? (
-                      <div className="p-8 text-center rounded-xl bg-surface-container/30 border border-dashed border-white/10 space-y-2.5">
-                        <HelpCircle className="w-7 h-7 text-primary mx-auto opacity-70" />
-                        <p className="text-xs text-on-surface-muted">
-                          لا توجد أسئلة مرتبطة بهذا الدرس بعد.
-                        </p>
-                        <button
-                          onClick={() => {
-                            setEditingQuestion(null);
-                            setQuestionModalOpen(true);
-                          }}
-                          className="px-3.5 py-1.5 bg-primary text-[#0b0f19] rounded-lg text-xs font-bold cursor-pointer"
-                        >
-                          + إضافة أول سؤال عبر المعالج
-                        </button>
+                      <div className="p-8 text-center rounded-xl bg-surface-container/30 border border-dashed border-white/10 space-y-3">
+                        <HelpCircle className="w-8 h-8 text-primary mx-auto opacity-70" />
+                        <div>
+                          <p className="text-xs font-bold text-on-surface">
+                            لا توجد أسئلة مرتبطة بهذا الدرس بعد.
+                          </p>
+                          <p className="text-[11px] text-on-surface-muted mt-1">
+                            يمكنك إضافة الأسئلة يدوياً عبر المعالج أو استيرادها دفعة واحدة بصيغة TOON.
+                          </p>
+                        </div>
+                        <div className="flex items-center justify-center gap-2 pt-1">
+                          <button
+                            onClick={() => {
+                              setEditingQuestion(null);
+                              setQuestionModalOpen(true);
+                            }}
+                            className="px-3.5 py-1.5 bg-surface-high hover:bg-surface-highest border border-white/10 text-on-surface rounded-lg text-xs font-semibold cursor-pointer"
+                          >
+                            + إضافة عادية (معالج)
+                          </button>
+                          <button
+                            onClick={() => setIsLessonToonModalOpen(true)}
+                            className="px-4 py-1.5 bg-primary text-[#0b0f19] rounded-lg text-xs font-bold hover:brightness-105 cursor-pointer shadow-sm"
+                          >
+                            ⚡ استيراد أسئلة TOON للدرس
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <div className="space-y-2.5">
@@ -1913,6 +2039,145 @@ export default function UnifiedCurriculumPage() {
                   </>
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Lesson TOON Questions Import Modal */}
+      {isLessonToonModalOpen && selectedLesson && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
+          <div className="bg-surface border border-white/10 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl flex flex-col max-h-[90vh]">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-white/5 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-lg bg-primary/10 text-primary">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-on-surface">
+                    استيراد أسئلة TOON للدرس: {selectedLesson.title}
+                  </h3>
+                  <p className="text-[11px] text-on-surface-muted">
+                    الوحدة: {currentUnit?.title} • المادة: {selectedSubject}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsLessonToonModalOpen(false)}
+                className="p-1 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-white/5"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Guide & Actions */}
+            <div className="space-y-3 flex-1 overflow-y-auto pr-1">
+              <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-primary flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>قالب وبرومبت TOON الذكي لأسئلة هذا الدرس</span>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={handleCopyLessonQuestionsToonPrompt}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded bg-surface-high hover:bg-surface-highest text-[11px] text-on-surface font-semibold transition-colors cursor-pointer border border-white/10"
+                    >
+                      {copiedLessonToon ? (
+                        <CheckCircle2 className="w-3 h-3 text-green-400" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                      <span>{copiedLessonToon ? "تم النسخ!" : "نسخ البرومبت"}</span>
+                    </button>
+                    <button
+                      onClick={handleDownloadLessonQuestionsToonPrompt}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded bg-primary text-[#0b0f19] text-[11px] font-bold hover:brightness-105 transition-all cursor-pointer shadow-sm"
+                    >
+                      {downloadedLessonToon ? (
+                        <CheckCircle2 className="w-3 h-3 text-[#0b0f19]" />
+                      ) : (
+                        <Download className="w-3 h-3" />
+                      )}
+                      <span>{downloadedLessonToon ? "تم التنزيل!" : "تنزيل القالب (.txt)"}</span>
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[11px] text-on-surface-muted leading-relaxed">
+                  يحتوي القالب على شرح تفصيلي لجميع أنواع الأسئلة (اختيار، صح/خطأ، سيناريو، فراغات، ترتيب، مطابقة، تصنيف، تصويب خطأ) مع التفرقة الصارمة بين نص التوجيه ونص السؤال. أعطِ الملف للذكاء الاصطناعي مع صفحات الدرس ثم الصق الناتج أدناه.
+                </p>
+              </div>
+
+              {/* Paste or Upload File */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <label className="font-bold text-on-surface">
+                    الصق نص جدول الأسئلة (questions[N]&#123;...&#125;) هنا:
+                  </label>
+                  <label className="text-primary hover:underline cursor-pointer text-[11px] flex items-center gap-1">
+                    <Upload className="w-3 h-3" />
+                    <span>أو ارفع ملف نصي</span>
+                    <input
+                      type="file"
+                      ref={lessonToonFileInputRef}
+                      accept=".txt,.toon"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          const reader = new FileReader();
+                          reader.onload = (ev) => {
+                            setLessonToonInput(ev.target?.result as string || "");
+                          };
+                          reader.readAsText(file, "UTF-8");
+                        }
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+                <textarea
+                  value={lessonToonInput}
+                  onChange={(e) => setLessonToonInput(e.target.value)}
+                  placeholder={`questions[N]{lesson_title,type,difficulty,instruction,question_text,options,answer,explanation}:\n  "${selectedLesson.title}",mcq,easy,"اختر الإجابة الصحيحة:","نص السؤال...","خيار1 || خيار2 || خيار3 || خيار4","خيار1","التعليل..."`}
+                  rows={10}
+                  className="w-full text-xs font-mono p-3 rounded-xl bg-[#0b0f19] border border-white/10 text-on-surface placeholder:text-on-surface-muted/40 focus:outline-none focus:border-primary leading-relaxed"
+                />
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between pt-3 border-t border-white/5">
+              <span className="text-[11px] text-on-surface-muted">
+                🔒 ضمان تقييد الأسئلة بدرس: <strong className="text-primary">{selectedLesson.title}</strong>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setIsLessonToonModalOpen(false)}
+                  className="px-3.5 py-1.5 rounded-lg text-xs text-on-surface-muted hover:text-on-surface hover:bg-white/5 transition-colors"
+                  disabled={isImportingLessonQuestions}
+                >
+                  إلغاء
+                </button>
+                <button
+                  onClick={handleCommitLessonToonQuestions}
+                  disabled={isImportingLessonQuestions || !lessonToonInput.trim()}
+                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-primary text-[#0b0f19] font-bold text-xs hover:brightness-105 transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isImportingLessonQuestions ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>جارٍ حفظ الأسئلة في الدرس...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>تأكيد واستيراد الأسئلة للدرس</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
