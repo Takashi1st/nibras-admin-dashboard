@@ -217,7 +217,7 @@ export function Sidebar() {
                 المشرف العام
               </span>
               <span className="text-[10px] text-on-surface-muted truncate font-mono">
-                {user?.email || "abdoark7@gmail.com"}
+                {user?.email || "admin@azhar.edu"}
               </span>
             </div>
           </div>
