@@ -4,7 +4,28 @@ import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { SidebarProvider, useSidebar } from "@/lib/sidebar-context";
 import { Loader2 } from "lucide-react";
+
+function DashboardContent({ children }: { children: React.ReactNode }) {
+  const { isOpen } = useSidebar();
+
+  return (
+    <div className="min-h-screen bg-[#0b0f19] text-on-surface">
+      {/* Persistent / Collapsible Sidebar */}
+      <Sidebar />
+
+      {/* Main Workspace Canvas with responsive margin based on sidebar state */}
+      <div
+        className={`min-h-screen flex flex-col transition-all duration-300 ease-in-out ${
+          isOpen ? "mr-0 lg:mr-72" : "mr-0"
+        }`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export default function DashboardLayout({
   children,
@@ -38,14 +59,8 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0f19] text-on-surface">
-      {/* Persistent Sidebar */}
-      <Sidebar />
-
-      {/* Main Workspace Canvas with offset for right sidebar */}
-      <div className="mr-72 min-h-screen flex flex-col">
-        {children}
-      </div>
-    </div>
+    <SidebarProvider>
+      <DashboardContent>{children}</DashboardContent>
+    </SidebarProvider>
   );
 }
