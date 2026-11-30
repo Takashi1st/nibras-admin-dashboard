@@ -97,6 +97,12 @@ const QUESTION_TYPES: {
     badge: "ترتيب",
     defaultInstruction: "رتّب الكلمات والعبارات التالية لتكوين جملة تامة:",
   },
+  {
+    type: "multi_text_field",
+    label: "كراسة البوكليت (حقول متعددة مسطرة)",
+    badge: "بوكليت أزهري",
+    defaultInstruction: "أجب في ورقة الإجابة المسطرة ✍️",
+  },
 ];
 
 export function QuestionEditorModal({
@@ -173,6 +179,18 @@ export function QuestionEditorModal({
   // 9. Rearrangement state
   const [targetSentence, setTargetSentence] = useState("");
 
+  // 10. Multi-Text Field (Azhari Booklet) state
+  const [mtfContextType, setMtfContextType] = useState<"words_pool" | "hadith" | "ayah" | "general">("words_pool");
+  const [mtfContextTitle, setMtfContextTitle] = useState("");
+  const [mtfContextText, setMtfContextText] = useState("");
+  const [mtfWordsPool, setMtfWordsPool] = useState("");
+  const [mtfItems, setMtfItems] = useState<
+    { id: string; label: string; placeholder: string; modelAnswer: string; keywords: string }[]
+  >([
+    { id: "1", label: "معنى (المفردة الأولى):", placeholder: "اكتب الإجابة هنا...", modelAnswer: "", keywords: "" },
+    { id: "2", label: "معنى (المفردة الثانية):", placeholder: "اكتب الإجابة هنا...", modelAnswer: "", keywords: "" },
+  ]);
+
   // Common: Explanation
   const [explanation, setExplanation] = useState("");
 
@@ -248,6 +266,24 @@ export function QuestionEditorModal({
         );
       } else if (initialQuestion.type === "rearrangement") {
         setTargetSentence(d.targetSentence || d.sentence || "");
+      } else if (initialQuestion.type === "multi_text_field") {
+        setMtfContextType(d.contextType || (d.contextWords ? "words_pool" : "hadith"));
+        setMtfContextTitle(d.contextTitle || "");
+        setMtfContextText(d.contextText || d.hadithText || d.text || "");
+        setMtfWordsPool(Array.isArray(d.contextWords) ? d.contextWords.join(", ") : "");
+        if (Array.isArray(d.items) && d.items.length > 0) {
+          setMtfItems(
+            d.items.map((it: any, idx: number) => ({
+              id: (idx + 1).toString(),
+              label: it.label || `المطلوب ${idx + 1}:`,
+              placeholder: it.placeholder || "اكتب الإجابة هنا...",
+              modelAnswer: it.modelAnswer || it.answer || "",
+              keywords: Array.isArray(it.acceptedKeywords)
+                ? it.acceptedKeywords.join(", ")
+                : (it.acceptedKeywords || it.keywords || ""),
+            }))
+          );
+        }
       }
       setStep(1);
     } else {
@@ -362,6 +398,22 @@ export function QuestionEditorModal({
             .split(/\s+/)
             .filter(Boolean)
             .sort(() => Math.random() - 0.5);
+          break;
+
+        case "multi_text_field":
+          data.contextType = mtfContextType;
+          data.contextTitle = mtfContextTitle.trim();
+          if (mtfContextType === "words_pool") {
+            data.contextWords = mtfWordsPool.split(/[,،]/).map((w) => w.trim()).filter(Boolean);
+          } else {
+            data.contextText = mtfContextText.trim();
+          }
+          data.items = mtfItems.map((it) => ({
+            label: it.label.trim(),
+            placeholder: it.placeholder.trim(),
+            modelAnswer: it.modelAnswer.trim(),
+            acceptedKeywords: it.keywords.split(/[,،|]/).map((k) => k.trim()).filter(Boolean),
+          }));
           break;
       }
 
@@ -1061,6 +1113,200 @@ export function QuestionEditorModal({
                     onChange={(e) => setTargetSentence(e.target.value)}
                     className="w-full rounded-lg bg-surface-low border border-white/5 p-2.5 text-xs text-on-surface focus:outline-none focus:border-primary"
                   />
+                </div>
+              )}
+
+              {/* 10. Multi-Text Field (كراسة البوكليت - حقول متعددة مسطرة) */}
+              {qType === "multi_text_field" && (
+                <div className="space-y-4">
+                  {/* نوع السياق العلوي */}
+                  <div className="p-3 rounded-xl bg-surface-low border border-white/5 space-y-3">
+                    <label className="block text-xs font-bold text-primary">
+                      نوع ومحتوى السياق العلوي (الحديث / الآية / جدول الكلمات):
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[
+                        { type: "words_pool", label: "جدول كلمات" },
+                        { type: "hadith", label: "متن حديث" },
+                        { type: "ayah", label: "آية قرآنية" },
+                        { type: "general", label: "مقولة / عام" },
+                      ].map((c) => (
+                        <button
+                          key={c.type}
+                          type="button"
+                          onClick={() => setMtfContextType(c.type as any)}
+                          className={`p-2 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
+                            mtfContextType === c.type
+                              ? "bg-primary/20 border-primary text-primary"
+                              : "bg-surface-base border-white/5 text-on-surface-muted hover:border-white/10"
+                          }`}
+                        >
+                          {c.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] text-on-surface-muted mb-1">
+                        عنوان السياق العلوي (اختياري):
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="مثال: قائمة المفردات المستهدفة، أو حديث فضل الشهادتين"
+                        value={mtfContextTitle}
+                        onChange={(e) => setMtfContextTitle(e.target.value)}
+                        className="w-full rounded-lg bg-surface-base border border-white/5 p-2 text-xs text-on-surface focus:outline-none"
+                      />
+                    </div>
+
+                    {mtfContextType === "words_pool" ? (
+                      <div>
+                        <label className="block text-[11px] text-primary mb-1 font-semibold">
+                          الكلمات المستهدفة بالامتحان (افصل بينها بفواصل ، أو ,):
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="مثال: وابن أمته، ألقاها، أبى، الصالحين"
+                          value={mtfWordsPool}
+                          onChange={(e) => setMtfWordsPool(e.target.value)}
+                          className="w-full rounded-lg bg-surface-base border border-primary/30 p-2 text-xs text-on-surface focus:outline-none"
+                        />
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="block text-[11px] text-primary mb-1 font-semibold">
+                          نص الحديث أو الآية الكريمة:
+                        </label>
+                        <textarea
+                          rows={3}
+                          placeholder="اكتب المتن المشكول هنا..."
+                          value={mtfContextText}
+                          onChange={(e) => setMtfContextText(e.target.value)}
+                          className="w-full rounded-lg bg-surface-base border border-primary/30 p-2 text-xs text-on-surface focus:outline-none font-serif text-sm leading-relaxed"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* مطلوبات ورقة الإجابة المسطرة */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                        <AlignLeft className="w-4 h-4 text-primary" />
+                        <span>عناصر ورقة الإجابة (الأسطر المسطرة):</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMtfItems([
+                            ...mtfItems,
+                            {
+                              id: Date.now().toString(),
+                              label: `المطلوب ${mtfItems.length + 1}:`,
+                              placeholder: "اكتب الإجابة هنا...",
+                              modelAnswer: "",
+                              keywords: "",
+                            },
+                          ])
+                        }
+                        className="px-2.5 py-1 rounded-md bg-primary/20 text-primary text-xs font-bold hover:bg-primary/30 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>+ إضافة سطر إجابة</span>
+                      </button>
+                    </div>
+
+                    <div className="space-y-3">
+                      {mtfItems.map((item, idx) => (
+                        <div
+                          key={item.id}
+                          className="p-3 rounded-xl bg-surface-low border border-white/5 space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-primary">السطر رقم {idx + 1}</span>
+                            {mtfItems.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setMtfItems(mtfItems.filter((_, i) => i !== idx))}
+                                className="text-rose-400 hover:text-rose-300 p-1 rounded cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-[11px] text-on-surface-muted mb-1">
+                                عنوان المطلوب (Label):
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="مثال: معنى (وابن أمته): أو إعراب (أمك):"
+                                value={item.label}
+                                onChange={(e) => {
+                                  const next = [...mtfItems];
+                                  next[idx].label = e.target.value;
+                                  setMtfItems(next);
+                                }}
+                                className="w-full rounded-lg bg-surface-base border border-white/5 p-2 text-xs text-on-surface focus:outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] text-on-surface-muted mb-1">
+                                نص تلميح الحقل (Placeholder):
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="اكتب الإجابة هنا..."
+                                value={item.placeholder}
+                                onChange={(e) => {
+                                  const next = [...mtfItems];
+                                  next[idx].placeholder = e.target.value;
+                                  setMtfItems(next);
+                                }}
+                                className="w-full rounded-lg bg-surface-base border border-white/5 p-2 text-xs text-on-surface focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] text-secondary font-semibold mb-1">
+                              النموذج الأزهري المعتمد (يظهر للطالب بعد التصحيح):
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="مثال: أي ابن جاريته، وفيه اعتراف بالعبودية لله..."
+                              value={item.modelAnswer}
+                              onChange={(e) => {
+                                const next = [...mtfItems];
+                                next[idx].modelAnswer = e.target.value;
+                                setMtfItems(next);
+                              }}
+                              className="w-full rounded-lg bg-surface-base border border-secondary/30 p-2 text-xs text-on-surface focus:outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] text-primary font-semibold mb-1">
+                              الكلمات المفتاحية المقبولة للتصحيح الآلي (افصل بينها بـ | أو ،):
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="مثال: جاريته | ابن جاريته | أمه | مريم"
+                              value={item.keywords}
+                              onChange={(e) => {
+                                const next = [...mtfItems];
+                                next[idx].keywords = e.target.value;
+                                setMtfItems(next);
+                              }}
+                              className="w-full rounded-lg bg-surface-base border border-primary/30 p-2 text-xs text-on-surface focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

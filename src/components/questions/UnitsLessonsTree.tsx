@@ -15,6 +15,8 @@ import {
   FoldHorizontal,
   UnfoldHorizontal,
   Calendar,
+  Trophy,
+  Sparkles,
 } from "lucide-react";
 
 interface Props {
@@ -296,23 +298,61 @@ export function UnitsLessonsTree({
                       );
                     })}
 
-                    {/* Unit Exam Questions button */}
-                    <div
-                      onClick={() => onSelectLesson(unit.id, `unit_exam_${unit.id}`)}
-                      className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all ${
-                        selectedLessonId === `unit_exam_${unit.id}` && !showAllSubjectQuestions
-                          ? "bg-amber-500/20 text-amber-300 font-bold border-r-3 border-amber-400"
-                          : "text-amber-400/80 hover:text-amber-300 hover:bg-amber-500/10"
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5 truncate">
-                        <Star className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span className="truncate">امتحان الوحدة الشامل</span>
-                      </div>
-                      <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-400 font-bold">
-                        {getLessonQuestionCount(`unit_exam_${unit.id}`)}
-                      </span>
-                    </div>
+                    {/* Unit Exam (الاختبار الشامل - بوكليت الوحدة) */}
+                    {(() => {
+                      const examId = `unit_exam_${unit.id}`;
+                      const isSelected = selectedLessonId === examId && !showAllSubjectQuestions;
+                      const qCount = getLessonQuestionCount(examId);
+
+                      return (
+                        <div
+                          onClick={() => onSelectLesson(unit.id, examId)}
+                          className={`mt-2 p-2.5 rounded-xl cursor-pointer transition-all border flex items-center justify-between ${
+                            isSelected
+                              ? "bg-gradient-to-r from-amber-500/25 to-amber-600/15 border-amber-400 text-amber-300 font-bold shadow-md shadow-amber-500/10"
+                              : "bg-amber-500/10 border-amber-500/20 text-amber-300/90 hover:bg-amber-500/15 hover:border-amber-500/40"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 truncate flex-1 min-w-0">
+                            <div className="w-6 h-6 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center shrink-0">
+                              <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                            </div>
+                            <div className="truncate">
+                              <span className="text-xs font-extrabold text-amber-300 block truncate">
+                                🏆 الاختبار الشامل (بوكليت الوحدة)
+                              </span>
+                              <span className="text-[10px] text-amber-400/70 block">
+                                ورقة الامتحان النهائي والبوكليت الأزهري
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                qCount > 0
+                                  ? "bg-amber-500/30 text-amber-200 border border-amber-500/40"
+                                  : "bg-surface-high text-outline"
+                              }`}
+                            >
+                              {qCount} {qCount === 1 ? "سؤال" : "أسئلة"}
+                            </span>
+
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onQuickAddQuestion(unit.id, examId);
+                              }}
+                              className="p-1 rounded hover:bg-amber-500/30 text-amber-400 transition-colors"
+                              title="إضافة سؤال بوكليت لهذا الامتحان الشامل"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
               </div>

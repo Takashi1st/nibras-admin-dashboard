@@ -12,7 +12,11 @@ import {
 } from "@/lib/firestore-admin";
 import { generateSubjectExcelTemplate, downloadExcelFile } from "@/lib/excel-templates";
 import { parseExcelFile, ParseResult } from "@/lib/excel-importer";
-import { generateToonPromptTemplate, parseToonText } from "@/lib/toon-parser";
+import {
+  generateToonPromptTemplate,
+  generateHadithComprehensiveBookletPrompt,
+  parseToonText,
+} from "@/lib/toon-parser";
 import { QuestionEditorModal } from "@/components/questions/QuestionEditorModal";
 import { QuizQuestion, QuestionType, SubjectName, Unit } from "@/types";
 import {
@@ -49,6 +53,7 @@ export default function QuestionsBankPage() {
   const [importingToDb, setImportingToDb] = useState(false);
   const [importSuccessMsg, setImportSuccessMsg] = useState("");
   const [copiedToon, setCopiedToon] = useState(false);
+  const [copiedBookletToon, setCopiedBookletToon] = useState(false);
   const [toonInput, setToonInput] = useState("");
   const [importTab, setImportTab] = useState<"file" | "toon">("file");
 
@@ -191,6 +196,31 @@ export default function QuestionsBankPage() {
               <Upload className="w-3.5 h-3.5 text-primary" />
               <span>استيراد شيت إكسل</span>
             </button>
+
+            {/* Dedicated Comprehensive Hadith Booklet TOON Button */}
+            {selectedSubject === "حديث" && (
+              <button
+                onClick={() => {
+                  const targetUnit = units.find((u) => u.id === selectedUnitFilter) || units[0];
+                  const text = generateHadithComprehensiveBookletPrompt(
+                    targetUnit?.title || "الوحدة المقررة لمادة الحديث",
+                    targetUnit?.lessons || []
+                  );
+                  navigator.clipboard.writeText(text);
+                  setCopiedBookletToon(true);
+                  setTimeout(() => setCopiedBookletToon(false), 3000);
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500/20 to-amber-600/30 hover:from-amber-500/30 hover:to-amber-600/40 text-xs text-amber-300 font-extrabold transition-all cursor-pointer border border-amber-400/40 shadow-sm"
+                title="نسخ برومبت البوكليت الشامل (الخيار أ) لمادة الحديث للذكاء الاصطناعي بنقرة واحدة"
+              >
+                {copiedBookletToon ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-green-400" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                )}
+                <span>{copiedBookletToon ? "تم نسخ برومبت البوكليت!" : "📋 برومبت بوكليت الحديث للـ AI"}</span>
+              </button>
+            )}
 
             {/* Copy TOON Prompt */}
             <button
@@ -409,6 +439,7 @@ export default function QuestionsBankPage() {
               <option value="matching">توصيل ومطابقة</option>
               <option value="rearrangement">ترتيب</option>
               <option value="sorting">تصنيف</option>
+              <option value="multi_text_field">كراسة البوكليت (حقول مسطرة)</option>
             </select>
           </div>
         </div>

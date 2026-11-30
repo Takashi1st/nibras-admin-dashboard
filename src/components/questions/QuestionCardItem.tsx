@@ -76,6 +76,11 @@ const TYPE_CONFIG: Record<
     color: "bg-violet-500/15 text-violet-400 border-violet-500/30",
     badge: "علل / مقالي",
   },
+  multi_text_field: {
+    label: "كراسة البوكليت (حقول مسطرة)",
+    color: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+    badge: "بوكليت أزهري",
+  },
 };
 
 export function QuestionCardItem({ question, index, onEdit, onDelete }: Props) {
@@ -292,6 +297,47 @@ export function QuestionCardItem({ question, index, onEdit, onDelete }: Props) {
             <p className="text-[11px] text-emerald-400">
               الإجابة النموذجية: {d.modelAnswer}
             </p>
+          </div>
+        )}
+
+        {/* 11. Multi-Text Field (Azhari Booklet) */}
+        {question.type === "multi_text_field" && (
+          <div className="space-y-2">
+            {d.contextTitle && (
+              <p className="text-xs font-bold text-primary">{d.contextTitle}</p>
+            )}
+            {Array.isArray(d.contextWords) && d.contextWords.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 py-1">
+                {d.contextWords.map((w: string, idx: number) => (
+                  <span
+                    key={idx}
+                    className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/30 text-[10px] font-bold"
+                  >
+                    {w}
+                  </span>
+                ))}
+              </div>
+            )}
+            {d.contextText && (
+              <p className="text-xs font-serif text-on-surface-variant bg-surface-lowest p-2 rounded-lg border border-outline-variant/20 leading-relaxed">
+                {d.contextText}
+              </p>
+            )}
+            {Array.isArray(d.items) && (
+              <div className="space-y-1 pt-1">
+                {d.items.slice(0, 3).map((it: any, idx: number) => (
+                  <div key={idx} className="text-[11px] text-outline flex items-center gap-1">
+                    <span className="text-primary font-bold">• {it.label || `المطلوب ${idx + 1}`}</span>
+                    <span className="text-emerald-400 truncate max-w-[200px]">← {it.modelAnswer || "—"}</span>
+                  </div>
+                ))}
+                {d.items.length > 3 && (
+                  <span className="text-[10px] text-outline-variant font-semibold">
+                    + {d.items.length - 3} مطلوبات أخرى مسطرة
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

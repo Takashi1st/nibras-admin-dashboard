@@ -98,7 +98,8 @@ export type QuestionType =
   | "sorting"
   | "scenario"
   | "word_meaning"
-  | "short_answer";
+  | "short_answer"
+  | "multi_text_field";
 
 export interface QuizQuestion {
   id: string;
