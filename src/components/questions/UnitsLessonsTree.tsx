@@ -298,7 +298,7 @@ export function UnitsLessonsTree({
                       );
                     })}
 
-                    {/* Unit Exam (الاختبار الشامل - بوكليت الوحدة) */}
+                    {/* Unit Exam (الامتحان الشامل للوحدة - 3 مراحل) */}
                     {(() => {
                       const examId = `unit_exam_${unit.id}`;
                       const isSelected = selectedLessonId === examId && !showAllSubjectQuestions;
@@ -309,20 +309,20 @@ export function UnitsLessonsTree({
                           onClick={() => onSelectLesson(unit.id, examId)}
                           className={`mt-2 p-2.5 rounded-xl cursor-pointer transition-all border flex items-center justify-between ${
                             isSelected
-                              ? "bg-gradient-to-r from-amber-500/25 to-amber-600/15 border-amber-400 text-amber-300 font-bold shadow-md shadow-amber-500/10"
-                              : "bg-amber-500/10 border-amber-500/20 text-amber-300/90 hover:bg-amber-500/15 hover:border-amber-500/40"
+                              ? "bg-primary/20 border-primary text-on-surface font-bold shadow-md"
+                              : "bg-surface-container border-outline-variant/40 text-on-surface hover:bg-surface-high hover:border-primary/50"
                           }`}
                         >
                           <div className="flex items-center gap-2 truncate flex-1 min-w-0">
-                            <div className="w-6 h-6 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center shrink-0">
-                              <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                            <div className="w-6 h-6 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0">
+                              <Trophy className="w-3.5 h-3.5 text-primary" />
                             </div>
                             <div className="truncate">
-                              <span className="text-xs font-extrabold text-amber-300 block truncate">
-                                🏆 الاختبار الشامل (بوكليت الوحدة)
+                              <span className="text-xs font-extrabold text-on-surface block truncate">
+                                🏆 الامتحان الشامل للوحدة (3 مراحل)
                               </span>
-                              <span className="text-[10px] text-amber-400/70 block">
-                                ورقة الامتحان النهائي والبوكليت الأزهري
+                              <span className="text-[10px] text-on-surface-muted block truncate">
+                                الأكثر تكراراً (90%) ← متوسطة (70%) ← الأصعب (50%)
                               </span>
                             </div>
                           </div>
@@ -331,7 +331,7 @@ export function UnitsLessonsTree({
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                 qCount > 0
-                                  ? "bg-amber-500/30 text-amber-200 border border-amber-500/40"
+                                  ? "bg-primary/20 text-primary border border-primary/30"
                                   : "bg-surface-high text-outline"
                               }`}
                             >
@@ -344,8 +344,8 @@ export function UnitsLessonsTree({
                                 e.stopPropagation();
                                 onQuickAddQuestion(unit.id, examId);
                               }}
-                              className="p-1 rounded hover:bg-amber-500/30 text-amber-400 transition-colors"
-                              title="إضافة سؤال بوكليت لهذا الامتحان الشامل"
+                              className="p-1 rounded hover:bg-primary/20 text-primary transition-colors"
+                              title="إضافة سؤال للامتحان الشامل"
                             >
                               <Plus className="w-3.5 h-3.5" />
                             </button>

@@ -111,6 +111,8 @@ export interface QuizQuestion {
   unitId?: string;
   unitTitle?: string;
   lessonTitle?: string;
+  examStage?: 1 | 2 | 3;
+  repeatCount?: number;
 }
 
 export interface SubscriptionRequest {

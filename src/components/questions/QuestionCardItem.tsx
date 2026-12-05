@@ -78,7 +78,7 @@ const TYPE_CONFIG: Record<
   },
   multi_text_field: {
     label: "كراسة البوكليت (حقول مسطرة)",
-    color: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+    color: "bg-primary/15 text-primary border-primary/30",
     badge: "بوكليت أزهري",
   },
 };
@@ -102,6 +102,20 @@ export function QuestionCardItem({ question, index, onEdit, onDelete }: Props) {
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant/20 flex items-center gap-1">
               <BookOpen className="w-3 h-3 text-primary" />
               <span>{question.lessonTitle}</span>
+            </span>
+          )}
+          {(d.examStage || question.examStage) && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30">
+              {Number(d.examStage || question.examStage) === 1
+                ? "المرحلة 1 (الأكثر تكراراً)"
+                : Number(d.examStage || question.examStage) === 2
+                ? "المرحلة 2 (متوسطة الذكر)"
+                : "المرحلة 3 (الأصعب)"}
+            </span>
+          )}
+          {Number(d.repeatCount || question.repeatCount || 0) > 0 && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              تكرر {d.repeatCount || question.repeatCount} مرات
             </span>
           )}
           <span className="text-[10px] text-outline font-mono">id: {question.id}</span>
@@ -192,11 +206,22 @@ export function QuestionCardItem({ question, index, onEdit, onDelete }: Props) {
             <p className="font-bold text-on-surface leading-relaxed break-words">
               {d.sentence || d.question || question.instruction}
             </p>
-            <div className="flex items-center gap-2 text-[11px]">
-              <span className="text-outline">الكلمة الصحيحة في الفراغ:</span>
-              <span className="font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 break-words">
-                {d.correctAnswer || (Array.isArray(d.correctAnswers) ? d.correctAnswers[0] : "") || (d.options && d.options[0]) || "—"}
-              </span>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-outline">الإجابات بالترتيب:</span>
+              {Array.isArray(d.correctAnswers) && d.correctAnswers.length > 0 ? (
+                d.correctAnswers.map((ans: string, i: number) => (
+                  <span
+                    key={i}
+                    className="font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 break-words"
+                  >
+                    ({i + 1}) {ans}
+                  </span>
+                ))
+              ) : (
+                <span className="font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 break-words">
+                  {d.correctAnswer || (d.options && d.options[0]) || "—"}
+                </span>
+              )}
             </div>
           </div>
         )}
@@ -311,7 +336,7 @@ export function QuestionCardItem({ question, index, onEdit, onDelete }: Props) {
                 {d.contextWords.map((w: string, idx: number) => (
                   <span
                     key={idx}
-                    className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/30 text-[10px] font-bold"
+                    className="px-2.5 py-0.5 rounded-md bg-surface-container text-on-surface border border-outline-variant/30 text-[11px] font-bold"
                   >
                     {w}
                   </span>

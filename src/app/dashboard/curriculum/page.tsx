@@ -1197,12 +1197,25 @@ export default function UnifiedCurriculumPage() {
                                         <Trash2 className="w-3 h-3" />
                                       </button>
                                     </div>
-                                  </div>
-                                );
-                              })
-                            )}
-                          </div>
-                        )}
+                                </div>
+                              );
+                            })
+                          )}
+
+                          {/* Fixed Automatic Unit Exam Footer */}
+                          <a
+                            href={`/dashboard/questions?subject=${encodeURIComponent(
+                              selectedSubject
+                            )}&unitId=${encodeURIComponent(unit.id)}&lessonId=${encodeURIComponent(
+                              `unit_exam_${unit.id}`
+                            )}`}
+                            className="mt-1.5 flex items-center justify-between p-2 rounded-lg bg-primary/10 border border-primary/25 text-on-surface hover:bg-primary/20 transition-colors text-xs font-bold"
+                          >
+                            <span className="truncate">🏆 الامتحان الشامل للوحدة (3 مراحل)</span>
+                            <span className="text-[10px] text-primary shrink-0">إدارة الأسئلة ←</span>
+                          </a>
+                        </div>
+                      )}
                       </div>
                     );
                   })}

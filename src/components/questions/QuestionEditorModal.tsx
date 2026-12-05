@@ -74,12 +74,6 @@ const QUESTION_TYPES: {
     defaultInstruction: "طابق المصطلحات بما يناسبها من أحكام وتعريفات:",
   },
   {
-    type: "word_meaning",
-    label: "معنى المفردة والمصطلح",
-    badge: "مفردات ولغويات",
-    defaultInstruction: "بيّن معنى المفردة أو المصطلح المذكور:",
-  },
-  {
     type: "short_answer",
     label: "سؤال مقالي قصير",
     badge: "علل / مقالي",
@@ -141,10 +135,9 @@ export function QuestionEditorModal({
   const [tfStatement, setTfStatement] = useState("");
   const [tfAnswer, setTfAnswer] = useState(true);
 
-  // 3. Fill Blank state
+  // 3. Fill Blank state (4 ordered blanks connected sequentially, no distractors)
   const [fbSentence, setFbSentence] = useState("");
-  const [fbCorrectAnswer, setFbCorrectAnswer] = useState("");
-  const [fbOptions, setFbOptions] = useState<string[]>(["", "", ""]);
+  const [fbOrderedAnswers, setFbOrderedAnswers] = useState<string[]>(["", "", "", ""]);
 
   // 4. Spot Error state
   const [seSentence, setSeSentence] = useState("");
@@ -180,10 +173,13 @@ export function QuestionEditorModal({
   const [targetSentence, setTargetSentence] = useState("");
 
   // 10. Multi-Text Field (Azhari Booklet) state
-  const [mtfContextType, setMtfContextType] = useState<"words_pool" | "hadith" | "ayah" | "general">("words_pool");
   const [mtfContextTitle, setMtfContextTitle] = useState("");
   const [mtfContextText, setMtfContextText] = useState("");
   const [mtfWordsPool, setMtfWordsPool] = useState("");
+
+  // Unit Comprehensive Exam Stage & Repeat Count
+  const [examStage, setExamStage] = useState<1 | 2 | 3>(1);
+  const [repeatCount, setRepeatCount] = useState<string>("2");
   const [mtfItems, setMtfItems] = useState<
     { id: string; label: string; placeholder: string; modelAnswer: string; keywords: string }[]
   >([
@@ -213,6 +209,10 @@ export function QuestionEditorModal({
 
       const d = initialQuestion.data || {};
       setExplanation(d.explanation || "");
+      const loadedStage = Number(d.examStage || initialQuestion.examStage || 1);
+      setExamStage(loadedStage === 2 ? 2 : loadedStage === 3 ? 3 : 1);
+      const loadedRepeat = d.repeatCount ?? initialQuestion.repeatCount;
+      setRepeatCount(loadedRepeat !== undefined ? String(loadedRepeat) : "2");
 
       if (initialQuestion.type === "mcq") {
         setMcqQuestion(d.question || "");
@@ -232,8 +232,18 @@ export function QuestionEditorModal({
         setSeCorrectWord(d.correctWord || "");
       } else if (initialQuestion.type === "fill_blank") {
         setFbSentence(d.sentence || "");
-        setFbCorrectAnswer(d.correctAnswer || "");
-        setFbOptions(Array.isArray(d.options) ? d.options.filter((o: string) => o !== d.correctAnswer) : ["", ""]);
+        const ansList =
+          Array.isArray(d.correctAnswers) && d.correctAnswers.length > 0
+            ? d.correctAnswers.map((a: any) => String(a || ""))
+            : d.correctAnswer
+            ? [String(d.correctAnswer)]
+            : [];
+        setFbOrderedAnswers([
+          ansList[0] || "",
+          ansList[1] || "",
+          ansList[2] || "",
+          ansList[3] || "",
+        ]);
       } else if (initialQuestion.type === "matching") {
         setPairs(
           Array.isArray(d.pairs) && d.pairs.length > 0
@@ -267,10 +277,9 @@ export function QuestionEditorModal({
       } else if (initialQuestion.type === "rearrangement") {
         setTargetSentence(d.targetSentence || d.sentence || "");
       } else if (initialQuestion.type === "multi_text_field") {
-        setMtfContextType(d.contextType || (d.contextWords ? "words_pool" : "hadith"));
         setMtfContextTitle(d.contextTitle || "");
         setMtfContextText(d.contextText || d.hadithText || d.text || "");
-        setMtfWordsPool(Array.isArray(d.contextWords) ? d.contextWords.join(", ") : "");
+        setMtfWordsPool(Array.isArray(d.contextWords) ? d.contextWords.join(" || ") : "");
         if (Array.isArray(d.items) && d.items.length > 0) {
           setMtfItems(
             d.items.map((it: any, idx: number) => ({
@@ -344,14 +353,14 @@ export function QuestionEditorModal({
           data.words = seSentence.trim().split(/\s+/);
           break;
 
-        case "fill_blank":
+        case "fill_blank": {
+          const cleanAnswers = fbOrderedAnswers.map((a) => a.trim()).filter(Boolean);
           data.sentence = fbSentence.trim();
-          data.correctAnswer = fbCorrectAnswer.trim();
-          data.options = [
-            fbCorrectAnswer.trim(),
-            ...fbOptions.map((o) => o.trim()).filter((o) => o && o !== fbCorrectAnswer.trim()),
-          ];
+          data.correctAnswers = cleanAnswers;
+          data.correctAnswer = cleanAnswers[0] || "";
+          data.options = [...cleanAnswers];
           break;
+        }
 
         case "matching":
           data.pairs = pairs
@@ -400,12 +409,17 @@ export function QuestionEditorModal({
             .sort(() => Math.random() - 0.5);
           break;
 
-        case "multi_text_field":
-          data.contextType = mtfContextType;
+        case "multi_text_field": {
+          const parsedWords = mtfWordsPool
+            .split(/\|\||[,،]/)
+            .map((w) => w.trim())
+            .filter(Boolean);
           data.contextTitle = mtfContextTitle.trim();
-          if (mtfContextType === "words_pool") {
-            data.contextWords = mtfWordsPool.split(/[,،]/).map((w) => w.trim()).filter(Boolean);
-          } else {
+          data.contextType = parsedWords.length > 0 ? "words_pool" : "general";
+          if (parsedWords.length > 0) {
+            data.contextWords = parsedWords;
+          }
+          if (mtfContextText.trim()) {
             data.contextText = mtfContextText.trim();
           }
           data.items = mtfItems.map((it) => ({
@@ -415,6 +429,16 @@ export function QuestionEditorModal({
             acceptedKeywords: it.keywords.split(/[,،|]/).map((k) => k.trim()).filter(Boolean),
           }));
           break;
+        }
+      }
+
+      const isUnitExam = selectedLessonId.startsWith("unit_exam_");
+      if (isUnitExam) {
+        data.examStage = examStage;
+        const parsedRepeat = parseInt(repeatCount, 10);
+        if (examStage === 1 && !Number.isNaN(parsedRepeat) && parsedRepeat > 0) {
+          data.repeatCount = parsedRepeat;
+        }
       }
 
       const qId = initialQuestion?.id || `q_${Date.now()}`;
@@ -426,6 +450,10 @@ export function QuestionEditorModal({
         data,
         subjectName,
         unitId: selectedUnitId,
+        ...(isUnitExam ? { examStage } : {}),
+        ...(isUnitExam && examStage === 1 && !Number.isNaN(parseInt(repeatCount, 10)) && parseInt(repeatCount, 10) > 0
+          ? { repeatCount: parseInt(repeatCount, 10) }
+          : {}),
       };
 
       await onSave(questionPayload);
@@ -552,6 +580,41 @@ export function QuestionEditorModal({
                     </select>
                   </div>
                 </div>
+
+                {selectedLessonId.startsWith("unit_exam_") && (
+                  <div className="pt-2 border-t border-white/5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] text-primary mb-1 font-bold">
+                        المرحلة في الاختبار الشامل (3 مراحل):
+                      </label>
+                      <select
+                        value={examStage}
+                        onChange={(e) => setExamStage(Number(e.target.value) as 1 | 2 | 3)}
+                        className="w-full rounded-lg bg-surface-container border border-primary/30 p-2 text-xs text-on-surface focus:outline-none focus:border-primary"
+                      >
+                        <option value={1}>المرحلة 1: الأكثر تكراراً بالامتحانات (نجاح 90%)</option>
+                        <option value={2}>المرحلة 2: متوسطة الذكر والتكرار (نجاح 70%)</option>
+                        <option value={3}>المرحلة 3: الأصعب والمتقدمة (نجاح 50%)</option>
+                      </select>
+                    </div>
+                    {examStage === 1 && (
+                      <div>
+                        <label className="block text-[11px] text-primary mb-1 font-bold">
+                          كم مرة تكرر في الامتحانات الرسمية؟
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={50}
+                          value={repeatCount}
+                          onChange={(e) => setRepeatCount(e.target.value)}
+                          placeholder="مثال: 5"
+                          className="w-full rounded-lg bg-surface-container border border-primary/30 p-2 text-xs text-on-surface focus:outline-none focus:border-primary"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Question Types Grid */}
@@ -1055,46 +1118,38 @@ export function QuestionEditorModal({
                 <div className="space-y-3">
                   <div>
                     <label className="block text-xs font-semibold text-on-surface-muted mb-1">
-                      الجملة وبها علامة الفراغ (استخدم ___ للفراغ):
+                      النص وبها 4 فراغات متصلة بالترتيب (استخدم (1) ___ و (2) ___ و (3) ___ و (4) ___):
                     </label>
-                    <input
-                      type="text"
-                      placeholder="المراد بالأصل في لغة العرب هو ما ___ عليه غيره."
+                    <textarea
+                      rows={3}
+                      placeholder="مثال: بني الإسلام على (1) ___: شهادة أن لا إله إلا الله وأن (2) ___ رسول الله، وإقام (3) ___، وإيتاء (4) ___."
                       value={fbSentence}
                       onChange={(e) => setFbSentence(e.target.value)}
-                      className="w-full rounded-lg bg-surface-low border border-white/5 p-2.5 text-xs text-on-surface focus:outline-none focus:border-primary"
+                      className="w-full rounded-lg bg-surface-low border border-white/5 p-2.5 text-xs text-on-surface focus:outline-none focus:border-primary leading-relaxed"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-secondary mb-1">
-                      الكلمة الصحيحة لملء الفراغ:
+                    <label className="block text-xs font-semibold text-secondary mb-1.5">
+                      الكلمات الـ 4 الصحيحة بالترتيب المتصل (بدون مشتتات — كل كلمة تطابق فراغها بالترتيب):
                     </label>
-                    <input
-                      type="text"
-                      placeholder="يبنى"
-                      value={fbCorrectAnswer}
-                      onChange={(e) => setFbCorrectAnswer(e.target.value)}
-                      className="w-full rounded-lg bg-surface-low border border-secondary/40 p-2 text-xs text-on-surface focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-on-surface-muted mb-1">
-                      خيارات بديلة مضللة (مشتتات):
-                    </label>
-                    <div className="space-y-1.5">
-                      {fbOptions.map((opt, idx) => (
-                        <input
-                          key={idx}
-                          type="text"
-                          placeholder={`خيار مشتت ${idx + 1}`}
-                          value={opt}
-                          onChange={(e) => {
-                            const next = [...fbOptions];
-                            next[idx] = e.target.value;
-                            setFbOptions(next);
-                          }}
-                          className="w-full rounded-lg bg-surface-low border border-white/5 p-2 text-xs text-on-surface focus:outline-none"
-                        />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {fbOrderedAnswers.map((ans, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold text-primary shrink-0 w-16">
+                            فراغ ({idx + 1}):
+                          </span>
+                          <input
+                            type="text"
+                            placeholder={`إجابة الفراغ ${idx + 1}`}
+                            value={ans}
+                            onChange={(e) => {
+                              const next = [...fbOrderedAnswers];
+                              next[idx] = e.target.value;
+                              setFbOrderedAnswers(next);
+                            }}
+                            className="w-full rounded-lg bg-surface-low border border-secondary/30 p-2 text-xs text-on-surface focus:outline-none focus:border-secondary"
+                          />
+                        </div>
                       ))}
                     </div>
                   </div>
@@ -1119,73 +1174,46 @@ export function QuestionEditorModal({
               {/* 10. Multi-Text Field (كراسة البوكليت - حقول متعددة مسطرة) */}
               {qType === "multi_text_field" && (
                 <div className="space-y-4">
-                  {/* نوع السياق العلوي */}
+                  {/* السياق العلوي المبسط */}
                   <div className="p-3 rounded-xl bg-surface-low border border-white/5 space-y-3">
-                    <label className="block text-xs font-bold text-primary">
-                      نوع ومحتوى السياق العلوي (الحديث / الآية / جدول الكلمات):
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {[
-                        { type: "words_pool", label: "جدول كلمات" },
-                        { type: "hadith", label: "متن حديث" },
-                        { type: "ayah", label: "آية قرآنية" },
-                        { type: "general", label: "مقولة / عام" },
-                      ].map((c) => (
-                        <button
-                          key={c.type}
-                          type="button"
-                          onClick={() => setMtfContextType(c.type as any)}
-                          className={`p-2 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
-                            mtfContextType === c.type
-                              ? "bg-primary/20 border-primary text-primary"
-                              : "bg-surface-base border-white/5 text-on-surface-muted hover:border-white/10"
-                          }`}
-                        >
-                          {c.label}
-                        </button>
-                      ))}
-                    </div>
-
                     <div>
-                      <label className="block text-[11px] text-on-surface-muted mb-1">
-                        عنوان السياق العلوي (اختياري):
+                      <label className="block text-xs font-bold text-on-surface mb-1">
+                        عنوان السياق العلوي (اكتبه حسب نوع السؤال):
                       </label>
                       <input
                         type="text"
-                        placeholder="مثال: قائمة المفردات المستهدفة، أو حديث فضل الشهادتين"
+                        placeholder="مثال: قائمة المفردات المستهدفة، أو متن الحديث الشريف، أو علل لما يأتي"
                         value={mtfContextTitle}
                         onChange={(e) => setMtfContextTitle(e.target.value)}
-                        className="w-full rounded-lg bg-surface-base border border-white/5 p-2 text-xs text-on-surface focus:outline-none"
+                        className="w-full rounded-lg bg-surface-base border border-white/5 p-2 text-xs text-on-surface focus:outline-none focus:border-primary"
                       />
                     </div>
 
-                    {mtfContextType === "words_pool" ? (
-                      <div>
-                        <label className="block text-[11px] text-primary mb-1 font-semibold">
-                          الكلمات المستهدفة بالامتحان (افصل بينها بفواصل ، أو ,):
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="مثال: وابن أمته، ألقاها، أبى، الصالحين"
-                          value={mtfWordsPool}
-                          onChange={(e) => setMtfWordsPool(e.target.value)}
-                          className="w-full rounded-lg bg-surface-base border border-primary/30 p-2 text-xs text-on-surface focus:outline-none"
-                        />
-                      </div>
-                    ) : (
-                      <div>
-                        <label className="block text-[11px] text-primary mb-1 font-semibold">
-                          نص الحديث أو الآية الكريمة:
-                        </label>
-                        <textarea
-                          rows={3}
-                          placeholder="اكتب المتن المشكول هنا..."
-                          value={mtfContextText}
-                          onChange={(e) => setMtfContextText(e.target.value)}
-                          className="w-full rounded-lg bg-surface-base border border-primary/30 p-2 text-xs text-on-surface focus:outline-none font-serif text-sm leading-relaxed"
-                        />
-                      </div>
-                    )}
+                    <div>
+                      <label className="block text-[11px] text-primary mb-1 font-semibold">
+                        الكلمات المستهدفة كبطاقات (اختياري — افصل بينها بـ || أو ،):
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="مثال: وابن أمته || ألقاها || أبى || الصالحين"
+                        value={mtfWordsPool}
+                        onChange={(e) => setMtfWordsPool(e.target.value)}
+                        className="w-full rounded-lg bg-surface-base border border-white/10 p-2 text-xs text-on-surface focus:outline-none focus:border-primary"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] text-primary mb-1 font-semibold">
+                        النص أو السياق المرفق (اختياري — حديث / فقرة / عبارة):
+                      </label>
+                      <textarea
+                        rows={3}
+                        placeholder="اكتب المتن المشكول أو نص المسألة هنا..."
+                        value={mtfContextText}
+                        onChange={(e) => setMtfContextText(e.target.value)}
+                        className="w-full rounded-lg bg-surface-base border border-white/10 p-2 text-xs text-on-surface focus:outline-none focus:border-primary font-serif text-sm leading-relaxed"
+                      />
+                    </div>
                   </div>
 
                   {/* مطلوبات ورقة الإجابة المسطرة */}

@@ -47,6 +47,17 @@ export default function QuestionsBankPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUnitFilter, setSelectedUnitFilter] = useState<string>("all");
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const subj = params.get("subject");
+    const uId = params.get("unitId");
+    if (subj && SUBJECTS_LIST.some((s) => s.name === subj)) {
+      setSelectedSubject(subj as SubjectName);
+    }
+    if (uId) setSelectedUnitFilter(uId);
+  }, []);
+
   // Excel & TOON Bulk Import State
   const [showImportBox, setShowImportBox] = useState(false);
   const [importResult, setImportResult] = useState<ParseResult | null>(null);
@@ -439,6 +450,7 @@ export default function QuestionsBankPage() {
               <option value="matching">توصيل ومطابقة</option>
               <option value="rearrangement">ترتيب</option>
               <option value="sorting">تصنيف</option>
+              <option value="short_answer">سؤال مقالي قصير (علل)</option>
               <option value="multi_text_field">كراسة البوكليت (حقول مسطرة)</option>
             </select>
           </div>
