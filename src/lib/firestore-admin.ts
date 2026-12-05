@@ -394,6 +394,22 @@ export async function deleteQuestion(questionId: string): Promise<void> {
   await deleteDoc(doc(db, "questions", questionId));
 }
 
+export async function batchDeleteQuestions(questionIds: string[]): Promise<number> {
+  if (!questionIds || questionIds.length === 0) return 0;
+  let deleted = 0;
+  const chunkSize = 400;
+  for (let i = 0; i < questionIds.length; i += chunkSize) {
+    const chunk = questionIds.slice(i, i + chunkSize);
+    const batch = writeBatch(db);
+    chunk.forEach((id) => {
+      batch.delete(doc(db, "questions", id));
+    });
+    await batch.commit();
+    deleted += chunk.length;
+  }
+  return deleted;
+}
+
 export async function batchSaveQuestions(questions: QuizQuestion[]): Promise<{ saved: number; errors: number }> {
   let saved = 0;
   let errors = 0;

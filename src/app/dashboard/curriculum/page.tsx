@@ -13,6 +13,7 @@ import {
   getAllQuestions,
   saveQuestion,
   deleteQuestion,
+  batchDeleteQuestions,
   batchSaveQuestions,
   moveLesson,
 } from "@/lib/firestore-admin";
@@ -121,6 +122,9 @@ export default function UnifiedCurriculumPage() {
   const [unitExamToonInput, setUnitExamToonInput] = useState("");
   const [copiedUnitExamToon, setCopiedUnitExamToon] = useState(false);
   const [isImportingUnitExamToon, setIsImportingUnitExamToon] = useState(false);
+  const [selectedLessonQIds, setSelectedLessonQIds] = useState<string[]>([]);
+  const [selectedExamQIds, setSelectedExamQIds] = useState<string[]>([]);
+  const [bulkDeletingQuestions, setBulkDeletingQuestions] = useState(false);
 
   // Dedicated Lesson TOON Questions Import Modal
   const [isLessonToonModalOpen, setIsLessonToonModalOpen] = useState(false);
@@ -720,8 +724,31 @@ export default function UnifiedCurriculumPage() {
       await deleteQuestion(qId);
       setLessonQuestions((prev) => prev.filter((q) => q.id !== qId));
       setUnitExamQuestions((prev) => prev.filter((q) => q.id !== qId));
+      setSelectedLessonQIds((prev) => prev.filter((id) => id !== qId));
+      setSelectedExamQIds((prev) => prev.filter((id) => id !== qId));
     } catch (e) {
       alert("حدث خطأ أثناء حذف السؤال");
+    }
+  }
+
+  async function handleBulkDeleteCurriculumQuestions(idsToDelete: string[], confirmMsg: string) {
+    if (idsToDelete.length === 0) return;
+    if (!confirm(confirmMsg)) return;
+    setBulkDeletingQuestions(true);
+    try {
+      await batchDeleteQuestions(idsToDelete);
+      const idSet = new Set(idsToDelete);
+      setLessonQuestions((prev) => prev.filter((q) => !idSet.has(q.id)));
+      setUnitExamQuestions((prev) => prev.filter((q) => !idSet.has(q.id)));
+      setSelectedLessonQIds((prev) => prev.filter((id) => !idSet.has(id)));
+      setSelectedExamQIds((prev) => prev.filter((id) => !idSet.has(id)));
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    } catch (e) {
+      console.error(e);
+      alert("حدث خطأ أثناء الحذف الجماعي للأسئلة");
+    } finally {
+      setBulkDeletingQuestions(false);
     }
   }
 
@@ -1472,13 +1499,81 @@ export default function UnifiedCurriculumPage() {
                       </div>
                     ) : (
                       <div className="space-y-2.5">
-                        {lessonQuestions.map((q) => (
+                        {/* Bulk Delete Toolbar for Lesson Questions */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/5 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const ids = lessonQuestions.map((q) => q.id);
+                              const allSel = ids.every((id) => selectedLessonQIds.includes(id));
+                              setSelectedLessonQIds(allSel ? [] : ids);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-high text-on-surface border border-white/10 font-semibold cursor-pointer"
+                          >
+                            {lessonQuestions.every((q) => selectedLessonQIds.includes(q.id))
+                              ? "إلغاء تحديد الكل"
+                              : `تحديد الكل (${lessonQuestions.length})`}
+                          </button>
+
+                          <div className="flex items-center gap-2">
+                            {selectedLessonQIds.length > 0 && (
+                              <button
+                                type="button"
+                                disabled={bulkDeletingQuestions}
+                                onClick={() =>
+                                  handleBulkDeleteCurriculumQuestions(
+                                    selectedLessonQIds,
+                                    `هل تريد حذف ${selectedLessonQIds.length} سؤالاً محدداً من هذا الدرس؟`
+                                  )
+                                }
+                                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-bold cursor-pointer disabled:opacity-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>حذف المحدد ({selectedLessonQIds.length})</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={bulkDeletingQuestions}
+                              onClick={() =>
+                                handleBulkDeleteCurriculumQuestions(
+                                  lessonQuestions.map((q) => q.id),
+                                  `تحذير: سيتم حذف جميع أسئلة هذا الدرس (${lessonQuestions.length} سؤالاً) نهائياً. هل تريد المتابعة؟`
+                                )
+                              }
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700 font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>حذف الكل ({lessonQuestions.length})</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {lessonQuestions.map((q) => {
+                          const isChecked = selectedLessonQIds.includes(q.id);
+                          return (
                           <div
                             key={q.id}
-                            className="p-3.5 rounded-xl bg-surface-container/60 border border-white/5 flex items-start justify-between gap-3 hover:border-white/10 transition-colors"
+                            className={`p-3.5 rounded-xl border flex items-start justify-between gap-3 transition-colors ${
+                              isChecked
+                                ? "bg-primary/10 border-primary/40"
+                                : "bg-surface-container/60 border-white/5 hover:border-white/10"
+                            }`}
                           >
                             <div className="space-y-1 flex-1">
                               <div className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() =>
+                                    setSelectedLessonQIds((prev) =>
+                                      prev.includes(q.id)
+                                        ? prev.filter((id) => id !== q.id)
+                                        : [...prev, q.id]
+                                    )
+                                  }
+                                  className="w-4 h-4 rounded accent-primary cursor-pointer shrink-0"
+                                />
                                 <span className="px-2 py-0.5 rounded bg-white/5 text-[10px] font-semibold text-primary border border-white/5">
                                   {q.type}
                                 </span>
@@ -1517,7 +1612,8 @@ export default function UnifiedCurriculumPage() {
                               </button>
                             </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1727,13 +1823,81 @@ export default function UnifiedCurriculumPage() {
                       </div>
                     ) : (
                       <div className="space-y-2.5">
-                        {stageQuestions.map((q) => (
+                        {/* Bulk Delete Toolbar for Unit Exam Stage Questions */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/5 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const ids = stageQuestions.map((q) => q.id);
+                              const allSel = ids.every((id) => selectedExamQIds.includes(id));
+                              setSelectedExamQIds(allSel ? [] : ids);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-high text-on-surface border border-white/10 font-semibold cursor-pointer"
+                          >
+                            {stageQuestions.every((q) => selectedExamQIds.includes(q.id))
+                              ? "إلغاء تحديد الكل"
+                              : `تحديد الكل (${stageQuestions.length})`}
+                          </button>
+
+                          <div className="flex items-center gap-2">
+                            {selectedExamQIds.length > 0 && (
+                              <button
+                                type="button"
+                                disabled={bulkDeletingQuestions}
+                                onClick={() =>
+                                  handleBulkDeleteCurriculumQuestions(
+                                    selectedExamQIds,
+                                    `هل تريد حذف ${selectedExamQIds.length} سؤالاً محدداً من الامتحان ${activeExamStage}؟`
+                                  )
+                                }
+                                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-bold cursor-pointer disabled:opacity-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>حذف المحدد ({selectedExamQIds.length})</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={bulkDeletingQuestions}
+                              onClick={() =>
+                                handleBulkDeleteCurriculumQuestions(
+                                  stageQuestions.map((q) => q.id),
+                                  `تحذير: سيتم حذف جميع أسئلة الامتحان ${activeExamStage} (${stageQuestions.length} سؤالاً) نهائياً. هل تريد المتابعة؟`
+                                )
+                              }
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700 font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>حذف كل الامتحان {activeExamStage} ({stageQuestions.length})</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {stageQuestions.map((q) => {
+                          const isChecked = selectedExamQIds.includes(q.id);
+                          return (
                           <div
                             key={q.id}
-                            className="p-3.5 rounded-xl bg-surface-container/60 border border-white/5 flex items-start justify-between gap-3 hover:border-white/10 transition-colors"
+                            className={`p-3.5 rounded-xl border flex items-start justify-between gap-3 transition-colors ${
+                              isChecked
+                                ? "bg-primary/10 border-primary/40"
+                                : "bg-surface-container/60 border-white/5 hover:border-white/10"
+                            }`}
                           >
                             <div className="space-y-1 flex-1">
                               <div className="flex items-center gap-2 flex-wrap">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() =>
+                                    setSelectedExamQIds((prev) =>
+                                      prev.includes(q.id)
+                                        ? prev.filter((id) => id !== q.id)
+                                        : [...prev, q.id]
+                                    )
+                                  }
+                                  className="w-4 h-4 rounded accent-primary cursor-pointer shrink-0"
+                                />
                                 <span className="px-2 py-0.5 rounded bg-white/5 text-[10px] font-semibold text-primary border border-white/5">
                                   {q.type}
                                 </span>
@@ -1778,7 +1942,8 @@ export default function UnifiedCurriculumPage() {
                               </button>
                             </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </>

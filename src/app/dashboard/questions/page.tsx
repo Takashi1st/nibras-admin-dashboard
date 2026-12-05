@@ -6,6 +6,7 @@ import {
   getAllQuestions,
   saveQuestion,
   deleteQuestion,
+  batchDeleteQuestions,
   batchSaveQuestions,
   getUnitsForSubject,
   SUBJECTS_LIST,
@@ -46,16 +47,21 @@ export default function QuestionsBankPage() {
   const [selectedType, setSelectedType] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUnitFilter, setSelectedUnitFilter] = useState<string>("all");
+  const [selectedLessonFilter, setSelectedLessonFilter] = useState<string>("all");
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const subj = params.get("subject");
     const uId = params.get("unitId");
+    const lId = params.get("lessonId");
     if (subj && SUBJECTS_LIST.some((s) => s.name === subj)) {
       setSelectedSubject(subj as SubjectName);
     }
     if (uId) setSelectedUnitFilter(uId);
+    if (lId) setSelectedLessonFilter(lId);
   }, []);
 
   // Excel & TOON Bulk Import State
@@ -108,10 +114,19 @@ export default function QuestionsBankPage() {
     (q) => q.subjectName === selectedSubject
   );
 
-  // Filter by Unit, Type, and Search
+  // Filter by Unit, Lesson, Type, and Search
+  const activeFilterUnit = units.find((u) => u.id === selectedUnitFilter);
   const filteredQuestions = subjectQuestions.filter((q) => {
-    if (selectedUnitFilter !== "all" && q.unitId !== selectedUnitFilter)
+    if (selectedUnitFilter !== "all") {
+      const unitLessonIds = new Set(activeFilterUnit?.lessons.map((l) => l.id) || []);
+      unitLessonIds.add(`unit_exam_${selectedUnitFilter}`);
+      if (q.unitId !== selectedUnitFilter && !unitLessonIds.has(q.lessonId)) {
+        return false;
+      }
+    }
+    if (selectedLessonFilter !== "all" && q.lessonId !== selectedLessonFilter) {
       return false;
+    }
     if (selectedType !== "all" && q.type !== selectedType) return false;
     if (searchQuery.trim()) {
       const qText = `${q.id} ${q.instruction} ${JSON.stringify(
@@ -127,9 +142,35 @@ export default function QuestionsBankPage() {
     try {
       await deleteQuestion(id);
       setQuestions((prev) => prev.filter((q) => q.id !== id));
+      setSelectedQuestionIds((prev) => prev.filter((x) => x !== id));
     } catch (e) {
       alert("حدث خطأ أثناء حذف السؤال");
     }
+  }
+
+  async function handleBulkDelete(idsToDelete: string[], confirmMsg: string) {
+    if (idsToDelete.length === 0) return;
+    if (!confirm(confirmMsg)) return;
+    setBulkDeleting(true);
+    try {
+      const deletedCount = await batchDeleteQuestions(idsToDelete);
+      const idSet = new Set(idsToDelete);
+      setQuestions((prev) => prev.filter((q) => !idSet.has(q.id)));
+      setSelectedQuestionIds((prev) => prev.filter((x) => !idSet.has(x)));
+      setImportSuccessMsg(`تم حذف ${deletedCount} سؤالاً بنجاح.`);
+      setTimeout(() => setImportSuccessMsg(""), 4000);
+    } catch (e) {
+      console.error(e);
+      alert("حدث خطأ أثناء الحذف الجماعي للأسئلة");
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
+  function toggleQuestionSelection(id: string) {
+    setSelectedQuestionIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
   }
 
   // Excel Importer
@@ -437,11 +478,15 @@ export default function QuestionsBankPage() {
             <Search className="w-4 h-4 text-outline absolute right-3 top-1/2 -translate-y-1/2" />
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {/* Unit Filter */}
             <select
               value={selectedUnitFilter}
-              onChange={(e) => setSelectedUnitFilter(e.target.value)}
+              onChange={(e) => {
+                setSelectedUnitFilter(e.target.value);
+                setSelectedLessonFilter("all");
+                setSelectedQuestionIds([]);
+              }}
               className="bg-surface-container rounded-lg px-3 py-2 text-on-surface border border-white/5 focus:outline-none focus:border-primary text-xs"
             >
               <option value="all">كافة الوحدات</option>
@@ -451,6 +496,28 @@ export default function QuestionsBankPage() {
                 </option>
               ))}
             </select>
+
+            {/* Lesson / Unit Exam Filter (when a unit is selected) */}
+            {selectedUnitFilter !== "all" && activeFilterUnit && (
+              <select
+                value={selectedLessonFilter}
+                onChange={(e) => {
+                  setSelectedLessonFilter(e.target.value);
+                  setSelectedQuestionIds([]);
+                }}
+                className="bg-surface-container rounded-lg px-3 py-2 text-on-surface border border-white/5 focus:outline-none focus:border-primary text-xs"
+              >
+                <option value="all">كافة دروس الوحدة</option>
+                {activeFilterUnit.lessons.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.title}
+                  </option>
+                ))}
+                <option value={`unit_exam_${selectedUnitFilter}`}>
+                  🏆 الامتحان الشامل للوحدة
+                </option>
+              </select>
+            )}
 
             {/* Type Filter */}
             <select
@@ -475,11 +542,65 @@ export default function QuestionsBankPage() {
 
         {/* Questions List */}
         <div className="rounded-xl bg-surface-low border border-white/5 p-4 space-y-3">
-          <div className="flex items-center justify-between text-xs text-on-surface-muted pb-2 border-b border-white/5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-muted pb-3 border-b border-white/5">
             <span>
-              عرض {filteredQuestions.length} سؤالاً من إجمالي{" "}
-              {subjectQuestions.length}
+              عرض <strong className="text-on-surface">{filteredQuestions.length}</strong> سؤالاً من إجمالي{" "}
+              <strong className="text-on-surface">{subjectQuestions.length}</strong> في مادة {selectedSubject}
             </span>
+
+            {filteredQuestions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const visibleIds = filteredQuestions.map((q) => q.id);
+                    const allSelected = visibleIds.every((id) => selectedQuestionIds.includes(id));
+                    if (allSelected) {
+                      setSelectedQuestionIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+                    } else {
+                      setSelectedQuestionIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-high text-on-surface border border-white/10 font-semibold cursor-pointer"
+                >
+                  {filteredQuestions.every((q) => selectedQuestionIds.includes(q.id))
+                    ? "إلغاء تحديد الكل"
+                    : `تحديد الكل (${filteredQuestions.length})`}
+                </button>
+
+                {selectedQuestionIds.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={bulkDeleting}
+                    onClick={() =>
+                      handleBulkDelete(
+                        selectedQuestionIds,
+                        `هل أنت متأكد من حذف ${selectedQuestionIds.length} سؤالاً محدداً نهائياً؟`
+                      )
+                    }
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>حذف المحدد ({selectedQuestionIds.length})</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={bulkDeleting}
+                  onClick={() =>
+                    handleBulkDelete(
+                      filteredQuestions.map((q) => q.id),
+                      `تحذير: سيتم حذف جميع الأسئلة المطابقة للفلتر الحالي (${filteredQuestions.length} سؤالاً) نهائياً. هل تريد المتابعة؟`
+                    )
+                  }
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700 font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>حذف الكل المطابق ({filteredQuestions.length})</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {loading ? (
@@ -493,13 +614,26 @@ export default function QuestionsBankPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredQuestions.map((q) => (
+              {filteredQuestions.map((q) => {
+                const isChecked = selectedQuestionIds.includes(q.id);
+                return (
                 <div
                   key={q.id}
-                  className="p-4 rounded-xl bg-surface-container/60 border border-white/5 hover:border-white/10 transition-colors space-y-2"
+                  className={`p-4 rounded-xl border transition-colors space-y-2 ${
+                    isChecked
+                      ? "bg-primary/10 border-primary/40"
+                      : "bg-surface-container/60 border-white/5 hover:border-white/10"
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2 flex-wrap">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => toggleQuestionSelection(q.id)}
+                        className="w-4 h-4 rounded accent-primary cursor-pointer shrink-0"
+                        title="تحديد للحذف الجماعي"
+                      />
                       <span className="px-2 py-0.5 rounded bg-white/5 text-[10px] font-bold text-primary border border-white/5">
                         {q.type}
                       </span>
@@ -568,7 +702,8 @@ export default function QuestionsBankPage() {
                     </p>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
