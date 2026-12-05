@@ -459,13 +459,62 @@ export default function QuestionsBankPage() {
                         <span>{copiedBookletToon ? "تم نسخ برومبت البوكليت!" : "📋 برومبت بوكليت الحديث"}</span>
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetUnit = units.find((u) => u.id === selectedUnitFilter) || units[0];
+                        const text =
+                          selectedSubject === "حديث"
+                            ? generateHadithComprehensiveBookletPrompt(
+                                targetUnit?.title || "الوحدة المقررة لمادة الحديث",
+                                targetUnit?.lessons || []
+                              )
+                            : generateToonPromptTemplate(selectedSubject, targetUnit?.title || "بنك الأسئلة والتمارين");
+                        const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `TOON_الشرح_والأسئلة_${selectedSubject}.txt`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-high hover:bg-white/10 text-xs text-on-surface font-bold transition-colors cursor-pointer border border-white/10"
+                    >
+                      <Download className="w-3.5 h-3.5 text-primary" />
+                      <span>تنزيل ملف (.txt)</span>
+                    </button>
                   </div>
                 </div>
 
                 {/* Import Box directly underneath */}
                 <div className="space-y-2">
-                  <div className="text-xs font-bold text-on-surface">
-                    2. مربع استيراد كود TOON:
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-on-surface">
+                      2. مربع استيراد كود TOON (رفع ملف أو لصق):
+                    </span>
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-high border border-white/10 text-[11px] font-bold text-primary cursor-pointer">
+                      <Upload className="w-3 h-3" />
+                      <span>رفع ملف (.txt / .toon)</span>
+                      <input
+                        type="file"
+                        accept=".txt,.toon"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = (ev) => {
+                            const content = String(ev.target?.result || "");
+                            setToonInput(content);
+                            if (content.trim()) {
+                              setImportResult(parseToonText(content, selectedSubject));
+                            }
+                          };
+                          reader.readAsText(file, "utf-8");
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
                   </div>
                   <textarea
                     value={toonInput}

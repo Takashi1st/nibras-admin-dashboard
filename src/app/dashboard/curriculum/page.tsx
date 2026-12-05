@@ -120,7 +120,10 @@ export default function UnifiedCurriculumPage() {
   const [unitExamQuestions, setUnitExamQuestions] = useState<QuizQuestion[]>([]);
   const [loadingUnitExamQuestions, setLoadingUnitExamQuestions] = useState(false);
   const [unitExamToonInput, setUnitExamToonInput] = useState("");
+  const [unitExamToonFileName, setUnitExamToonFileName] = useState("");
+  const unitExamToonFileInputRef = useRef<HTMLInputElement>(null);
   const [copiedUnitExamToon, setCopiedUnitExamToon] = useState(false);
+  const [downloadedUnitExamToon, setDownloadedUnitExamToon] = useState(false);
   const [isImportingUnitExamToon, setIsImportingUnitExamToon] = useState(false);
   const [selectedLessonQIds, setSelectedLessonQIds] = useState<string[]>([]);
   const [selectedExamQIds, setSelectedExamQIds] = useState<string[]>([]);
@@ -1717,43 +1720,106 @@ export default function UnifiedCurriculumPage() {
                             استيراد وتوليد أسئلة الامتحان {activeExamStage} بنظام TOON ({selectedSubject})
                           </div>
                           <div className="text-[11px] text-on-surface-muted">
-                            اضغط زر اقتراح التنزيل لنسخ برومبت TOON، ثم الصق المخرجات في المربع أسفله مباشرة.
+                            نزّل ملف الشرح والبرومبت أو انسخه للذكاء الاصطناعي، ثم ارفع ملف TOON الناتج أو الصقه هنا.
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const promptText =
-                              selectedSubject === "حديث"
-                                ? generateHadithComprehensiveBookletPrompt(
-                                    examUnit?.title || "الوحدة",
-                                    examUnit?.lessons || [],
-                                    activeExamStage
-                                  )
-                                : generateToonPromptTemplate(selectedSubject, examUnit?.title || "الوحدة");
-                            navigator.clipboard.writeText(promptText);
-                            setCopiedUnitExamToon(true);
-                            setTimeout(() => setCopiedUnitExamToon(false), 3000);
-                          }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/15 hover:bg-primary/25 text-xs text-primary font-bold transition-colors cursor-pointer border border-primary/30"
-                        >
-                          {copiedUnitExamToon ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                          <span>
-                            {copiedUnitExamToon
-                              ? "تم نسخ برومبت الامتحان!"
-                              : `اقتراح التنزيل / نسخ برومبت TOON (${selectedSubject})`}
-                          </span>
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const promptText =
+                                selectedSubject === "حديث"
+                                  ? generateHadithComprehensiveBookletPrompt(
+                                      examUnit?.title || "الوحدة",
+                                      examUnit?.lessons || [],
+                                      activeExamStage
+                                    )
+                                  : generateToonPromptTemplate(selectedSubject, examUnit?.title || "الوحدة");
+                              const blob = new Blob([promptText], { type: "text/plain;charset=utf-8" });
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement("a");
+                              a.href = url;
+                              a.download = `TOON_الامتحان_الشامل_${selectedSubject}_المرحلة_${activeExamStage}.txt`;
+                              a.click();
+                              URL.revokeObjectURL(url);
+                              setDownloadedUnitExamToon(true);
+                              setTimeout(() => setDownloadedUnitExamToon(false), 3000);
+                            }}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/15 hover:bg-primary/25 text-xs text-primary font-bold transition-colors cursor-pointer border border-primary/30"
+                          >
+                            {downloadedUnitExamToon ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <Download className="w-3.5 h-3.5" />
+                            )}
+                            <span>
+                              {downloadedUnitExamToon
+                                ? "تم تنزيل ملف TOON!"
+                                : "تنزيل ملف البرومبت والشرح (.txt)"}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const promptText =
+                                selectedSubject === "حديث"
+                                  ? generateHadithComprehensiveBookletPrompt(
+                                      examUnit?.title || "الوحدة",
+                                      examUnit?.lessons || [],
+                                      activeExamStage
+                                    )
+                                  : generateToonPromptTemplate(selectedSubject, examUnit?.title || "الوحدة");
+                              navigator.clipboard.writeText(promptText);
+                              setCopiedUnitExamToon(true);
+                              setTimeout(() => setCopiedUnitExamToon(false), 3000);
+                            }}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-high hover:bg-white/10 text-xs text-on-surface font-bold transition-colors cursor-pointer border border-white/10"
+                          >
+                            {copiedUnitExamToon ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                            <span>{copiedUnitExamToon ? "تم النسخ!" : "نسخ البرومبت"}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Upload .txt / .toon file directly */}
+                      <input
+                        ref={unitExamToonFileInputRef}
+                        type="file"
+                        accept=".txt,.toon"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setUnitExamToonFileName(file.name);
+                          const reader = new FileReader();
+                          reader.onload = (ev) => {
+                            setUnitExamToonInput(String(ev.target?.result || ""));
+                          };
+                          reader.readAsText(file, "utf-8");
+                          e.target.value = "";
+                        }}
+                      />
+                      <div
+                        onClick={() => unitExamToonFileInputRef.current?.click()}
+                        className="p-3 rounded-xl border-2 border-dashed border-primary/25 hover:border-primary/50 bg-[#0b0f19]/60 hover:bg-[#0b0f19] text-center cursor-pointer transition-all flex items-center justify-center gap-2"
+                      >
+                        <Upload className="w-4 h-4 text-primary shrink-0" />
+                        <span className="text-xs font-bold text-on-surface">
+                          {unitExamToonFileName
+                            ? `تم تحميل الملف: ${unitExamToonFileName} (اضغط للاستبدال)`
+                            : "رفع ملف TOON جاهز من جهازك (.txt / .toon)"}
+                        </span>
                       </div>
 
                       <textarea
                         value={unitExamToonInput}
                         onChange={(e) => setUnitExamToonInput(e.target.value)}
-                        placeholder={`الصق جدول TOON هنا لاستيراد أسئلة الامتحان ${activeExamStage} مباشرة...`}
+                        placeholder={`أو الصق جدول TOON هنا لاستيراد أسئلة الامتحان ${activeExamStage} مباشرة...`}
                         rows={3}
                         className="w-full bg-[#0b0f19] border border-white/10 rounded-xl p-2.5 text-xs text-on-surface font-mono focus:outline-none focus:border-primary/50 resize-y"
                       />
