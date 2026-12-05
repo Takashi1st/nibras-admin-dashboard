@@ -403,14 +403,13 @@ export function QuestionEditorModal({
             .filter((it) => it.text);
           break;
 
-        case "rearrangement":
+        case "rearrangement": {
+          const cleanWords = targetSentence.trim().split(/\s+/).filter(Boolean);
           data.targetSentence = targetSentence.trim();
-          data.pool = targetSentence
-            .trim()
-            .split(/\s+/)
-            .filter(Boolean)
-            .sort(() => Math.random() - 0.5);
+          data.correct = cleanWords;
+          data.pool = [...cleanWords].sort(() => Math.random() - 0.5);
           break;
+        }
 
         case "multi_text_field": {
           const parsedWords = mtfWordsPool

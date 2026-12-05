@@ -728,18 +728,31 @@ export function parseToonText(
         } else {
           correctWord = answer;
         }
-        data.sentence = finalQuestion || rawOptions;
+        const spotSentence = (finalQuestion || rawOptions || "").trim();
+        data.sentence = spotSentence;
+        data.words = spotSentence.split(/\s+/).filter(Boolean);
         data.incorrectWord = incorrectWord || "الخطأ";
         data.correctWord = correctWord;
       } else if (type === "sorting") {
         const parsedCats = splitListItems(rawOptions);
         const categories = parsedCats.length > 0 ? parsedCats : ["القسم الأول", "القسم الثاني"];
+        const buckets = categories.map((c: string, idx: number) => ({
+          id: `b${idx + 1}`,
+          name: c,
+        }));
         const rawItems = splitListItems(answer || "");
         const items = rawItems.map((it: string) => {
           const [text, cat] = splitPair(it);
-          return { text: text || it, category: cat || categories[0] };
+          const resolvedCat = cat || categories[0];
+          const catIdx = categories.findIndex((c: string) => c.trim() === resolvedCat.trim());
+          return {
+            text: text || it,
+            category: resolvedCat,
+            bucketId: `b${catIdx >= 0 ? catIdx + 1 : 1}`,
+          };
         });
         data.categories = categories;
+        data.buckets = buckets;
         data.items = items;
       } else if (type === "multi_text_field") {
         let contextType = "general";
@@ -804,7 +817,7 @@ export function parseToonText(
           }
 
           return {
-            label,
+            label: label.replace(/[:：\s]+$/, ""),
             placeholder,
             modelAnswer,
             acceptedKeywords: keywords.length > 0 ? keywords : [modelAnswer],
