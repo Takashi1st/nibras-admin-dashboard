@@ -129,14 +129,18 @@ export default function QuestionsBankPage() {
   // Filter by Unit, Lesson, Type, and Search
   const activeFilterUnit = units.find((u) => u.id === selectedUnitFilter);
   const filteredQuestions = subjectQuestions.filter((q) => {
-    if (selectedUnitFilter !== "all") {
+    if (selectedUnitFilter === "orphaned_only_unit") {
+      if (validLessonIds.has(q.lessonId)) return false;
+    } else if (selectedUnitFilter !== "all") {
       const unitLessonIds = new Set(activeFilterUnit?.lessons.map((l) => l.id) || []);
       unitLessonIds.add(`unit_exam_${selectedUnitFilter}`);
       if (q.unitId !== selectedUnitFilter && !unitLessonIds.has(q.lessonId)) {
         return false;
       }
     }
-    if (selectedLessonFilter !== "all" && q.lessonId !== selectedLessonFilter) {
+    if (selectedLessonFilter === "orphaned_only") {
+      if (validLessonIds.has(q.lessonId)) return false;
+    } else if (selectedLessonFilter !== "all" && q.lessonId !== selectedLessonFilter) {
       return false;
     }
     if (selectedType !== "all" && q.type !== selectedType) return false;
@@ -542,6 +546,7 @@ export default function QuestionsBankPage() {
               className="bg-surface-container rounded-lg px-3 py-2 text-on-surface border border-white/5 focus:outline-none focus:border-primary text-xs"
             >
               <option value="all">كافة الوحدات</option>
+              <option value="orphaned_only_unit">⚠️ الأسئلة اليتيمة فقط ({orphanedSubjectQuestions.length})</option>
               {units.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.title}
