@@ -7,6 +7,7 @@ import {
   saveQuestion,
   deleteQuestion,
   batchDeleteQuestions,
+  cleanupOrphanedQuestions,
   batchSaveQuestions,
   getUnitsForSubject,
   SUBJECTS_LIST,
@@ -113,6 +114,17 @@ export default function QuestionsBankPage() {
   const subjectQuestions = questions.filter(
     (q) => q.subjectName === selectedSubject
   );
+
+  // Detect orphaned questions (whose lesson/unit no longer exists in Firestore)
+  const validLessonIds = new Set<string>();
+  units.forEach((u) => {
+    validLessonIds.add(`unit_exam_${u.id}`);
+    u.lessons.forEach((l) => validLessonIds.add(l.id));
+  });
+  const orphanedSubjectQuestions =
+    !loading && units.length > 0
+      ? subjectQuestions.filter((q) => !validLessonIds.has(q.lessonId))
+      : [];
 
   // Filter by Unit, Lesson, Type, and Search
   const activeFilterUnit = units.find((u) => u.id === selectedUnitFilter);
@@ -291,6 +303,46 @@ export default function QuestionsBankPage() {
           <div className="p-3.5 rounded-xl bg-secondary/15 border border-secondary/30 flex items-center gap-2.5 text-secondary text-xs font-bold">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{importSuccessMsg}</span>
+          </div>
+        )}
+
+        {/* Orphaned Questions Cleanup Alert */}
+        {orphanedSubjectQuestions.length > 0 && (
+          <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-rose-200">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>
+                يوجد <strong className="text-white">{orphanedSubjectQuestions.length}</strong> سؤالاً يتيماً في مادة{" "}
+                <strong>{selectedSubject}</strong> مرتبطاً بدروس أو وحدات محذوفة سابقاً وتستهلك مساحة في Firestore.
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={bulkDeleting}
+              onClick={async () => {
+                if (
+                  !confirm(
+                    `هل تريد تنظيف وحذف ${orphanedSubjectQuestions.length} سؤالاً يتيماً (غير مرتبط بأي درس أو وحدة حالية) من Firestore نهائياً؟`
+                  )
+                )
+                  return;
+                setBulkDeleting(true);
+                try {
+                  const deletedCount = await cleanupOrphanedQuestions(selectedSubject);
+                  await refreshQuestions();
+                  setImportSuccessMsg(`تم تنظيف وحذف ${deletedCount} سؤالاً يتيماً من Firestore بنجاح!`);
+                  setTimeout(() => setImportSuccessMsg(""), 5000);
+                } catch (e) {
+                  console.error(e);
+                  alert("حدث خطأ أثناء تنظيف الأسئلة اليتيمة");
+                } finally {
+                  setBulkDeleting(false);
+                }
+              }}
+              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer disabled:opacity-50"
+            >
+              🧹 تنظيف الأسئلة اليتيمة ({orphanedSubjectQuestions.length})
+            </button>
           </div>
         )}
 

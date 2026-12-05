@@ -164,10 +164,27 @@ export async function updateUnit(subjectName: SubjectName, unitId: string, title
 export async function deleteUnit(subjectName: SubjectName, unitId: string): Promise<void> {
   const unitRef = doc(db, "subjects", subjectName, "units", unitId);
   const lessonsSnap = await getDocs(collection(unitRef, "lessons"));
+  const targetLessonIds = new Set<string>([`unit_exam_${unitId}`]);
+
   for (const l of lessonsSnap.docs) {
+    targetLessonIds.add(l.id);
     await deleteDoc(l.ref);
   }
   await deleteDoc(unitRef);
+
+  // Cascade-delete all questions belonging to this unit or its lessons
+  const qSnap = await getDocs(collection(db, "questions"));
+  const orphanIds: string[] = [];
+  qSnap.forEach((d) => {
+    const qData = d.data();
+    if (targetLessonIds.has(qData.lessonId) || qData.unitId === unitId) {
+      orphanIds.push(d.id);
+    }
+  });
+  if (orphanIds.length > 0) {
+    await batchDeleteQuestions(orphanIds);
+  }
+  cachedLessonMap = null;
 }
 
 export async function saveLesson(
@@ -203,6 +220,14 @@ export async function saveLesson(
 export async function deleteLesson(subjectName: SubjectName, unitId: string, lessonId: string): Promise<void> {
   const lessonRef = doc(db, "subjects", subjectName, "units", unitId, "lessons", lessonId);
   await deleteDoc(lessonRef);
+
+  // Cascade-delete all questions belonging to this lesson
+  const qSnap = await getDocs(query(collection(db, "questions"), where("lessonId", "==", lessonId)));
+  const ids = qSnap.docs.map((d) => d.id);
+  if (ids.length > 0) {
+    await batchDeleteQuestions(ids);
+  }
+  cachedLessonMap = null;
 }
 
 export async function moveLesson(
@@ -408,6 +433,20 @@ export async function batchDeleteQuestions(questionIds: string[]): Promise<numbe
     deleted += chunk.length;
   }
   return deleted;
+}
+
+export async function cleanupOrphanedQuestions(subjectName?: SubjectName): Promise<number> {
+  const validMap = await getLessonMetadataMap(true);
+  const allQuestions = await getAllQuestions(subjectName);
+  const orphanIds = allQuestions
+    .filter((q) => {
+      if (subjectName && q.subjectName !== subjectName) return false;
+      return !validMap.has(q.lessonId);
+    })
+    .map((q) => q.id);
+
+  if (orphanIds.length === 0) return 0;
+  return await batchDeleteQuestions(orphanIds);
 }
 
 export async function batchSaveQuestions(questions: QuizQuestion[]): Promise<{ saved: number; errors: number }> {
