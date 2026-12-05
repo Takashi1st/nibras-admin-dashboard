@@ -206,17 +206,28 @@ questions[M]{lesson_title,type,difficulty,question_text,options,answer,explanati
 
 export function generateHadithComprehensiveBookletPrompt(
   unitTitle: string = "الوحدة المحددة",
-  lessons: { title: string }[] = []
+  lessons: { title: string }[] = [],
+  examStage?: 1 | 2 | 3
 ): string {
   const lessonsNames =
     lessons.length > 0
       ? lessons.map((l) => l.title).join("، ")
       : "دروس الوحدة المقررة بكتاب الأزهر";
 
+  const stageInstruction =
+    examStage === 1
+      ? `المرحلة المستهدفة: الامتحان الأول — الأسئلة الأكثر تكراراً في الامتحانات الرسمية (نسبة النجاح 90%).\nملاحظة مهمة: أضف في بداية question_text وسم [repeat:عدد_المرات] مثل [repeat:5] ليظهر للطالب عدد مرات تكرار السؤال في الامتحانات.`
+      : examStage === 2
+      ? `المرحلة المستهدفة: الامتحان الثاني — الأسئلة متوسطة الذكر والتكرار في الامتحانات (نسبة النجاح 70%).`
+      : examStage === 3
+      ? `المرحلة المستهدفة: الامتحان الثالث — الأسئلة الأصعب والمتقدمة للتميز (نسبة النجاح 50%).`
+      : `الامتحان الشامل لبوكليت الوحدة.`;
+
   return `أنت رئيس لجان واضعي امتحانات الشهادة الثانوية الأزهرية لمادة (الحديث الشريف)، وخبير بناء بنوك أسئلة البوكليت التفاعلية لتطبيق "نبراس الأزهر".
 
 المطلوب:
-بناء "امتحان بوكليت أزهري شامل ومتنوع (الخيار أ)" بنهاية وحدة (${unitTitle}) التي تضم الدروس: [${lessonsNames}].
+بناء "امتحان بوكليت أزهري شامل ومتنوع" بنهاية وحدة (${unitTitle}) التي تضم الدروس: [${lessonsNames}].
+${stageInstruction}
 
 يجب أن يحاكي الامتحان ورقة أسئلة الشهادة الثانوية الأزهرية الرسمية، بنظام البوكليت التفاعلي بنظام TOON.
 يشتمل الامتحان الشامل إلزامياً على مزيج متوازن من الأنماط الآتية:
@@ -268,12 +279,18 @@ questions[M]{lesson_title,type,difficulty,question_text,options,answer,explanati
 `;
 }
 
+const SUBJECT_TOON_PROMPTS: Partial<Record<SubjectName, (unitTitle: string) => string>> = {
+  حديث: (unitTitle: string) => generateHadithToonPrompt(unitTitle),
+  // سيتم إضافة قوالب TOON المخصصة لباقي المواد بعد إنهاء تعديلات الامتحان الشامل
+};
+
 export function generateToonPromptTemplate(
   subjectName: SubjectName,
   unitTitle: string = "الوحدة المحددة"
 ): string {
-  if (subjectName === "حديث") {
-    return generateHadithToonPrompt(unitTitle);
+  const subjectGenerator = SUBJECT_TOON_PROMPTS[subjectName];
+  if (subjectGenerator) {
+    return subjectGenerator(unitTitle);
   }
 
   const isTawheed = subjectName === "توحيد";
@@ -607,11 +624,15 @@ export function parseToonText(
 
       // If instruction is given and separate from questionContent, use it; otherwise fallback to default
       const finalInstruction = instruction && rawQuestionText ? instruction : defaultInstruction;
-      const finalQuestion = rawQuestionText || questionContent;
+      const rawFinalQuestion = rawQuestionText || questionContent;
+      const repeatMatch = rawFinalQuestion.match(/\[repeat:\s*(\d+)\]/i);
+      const parsedRepeatCount = repeatMatch ? parseInt(repeatMatch[1], 10) : undefined;
+      const finalQuestion = rawFinalQuestion.replace(/\[repeat:\s*\d+\]/gi, "").trim();
 
       const data: Record<string, any> = {
         difficulty,
         explanation,
+        ...(parsedRepeatCount && parsedRepeatCount > 0 ? { repeatCount: parsedRepeatCount } : {}),
       };
 
       if (type === "mcq" || type === "scenario") {
@@ -812,6 +833,7 @@ export function parseToonText(
         unitId: defaultUnitId,
         unitTitle: defaultUnitTitle,
         lessonTitle,
+        ...(parsedRepeatCount && parsedRepeatCount > 0 ? { repeatCount: parsedRepeatCount } : {}),
       };
 
       result.allQuestions.push(qObj);

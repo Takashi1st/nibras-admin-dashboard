@@ -29,6 +29,7 @@ interface Props {
   units: Unit[];
   defaultUnitId?: string;
   defaultLessonId?: string;
+  defaultExamStage?: 1 | 2 | 3;
 }
 
 const QUESTION_TYPES: {
@@ -108,6 +109,7 @@ export function QuestionEditorModal({
   units,
   defaultUnitId,
   defaultLessonId,
+  defaultExamStage,
 }: Props) {
   // Wizard Stepper State: 1 | 2 | 3
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -298,11 +300,12 @@ export function QuestionEditorModal({
     } else {
       if (defaultUnitId) setSelectedUnitId(defaultUnitId);
       if (defaultLessonId) setSelectedLessonId(defaultLessonId);
+      if (defaultExamStage) setExamStage(defaultExamStage);
       const defaultMeta = QUESTION_TYPES.find((t) => t.type === qType);
       setInstruction(defaultMeta?.defaultInstruction || "");
       setStep(1);
     }
-  }, [initialQuestion, isOpen, defaultUnitId, defaultLessonId]);
+  }, [initialQuestion, isOpen, defaultUnitId, defaultLessonId, defaultExamStage]);
 
   function handleTypeChange(type: QuestionType) {
     setQType(type);

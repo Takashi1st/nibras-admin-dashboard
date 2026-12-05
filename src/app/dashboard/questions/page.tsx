@@ -208,48 +208,16 @@ export default function QuestionsBankPage() {
               <span>استيراد شيت إكسل</span>
             </button>
 
-            {/* Dedicated Comprehensive Hadith Booklet TOON Button */}
-            {selectedSubject === "حديث" && (
-              <button
-                onClick={() => {
-                  const targetUnit = units.find((u) => u.id === selectedUnitFilter) || units[0];
-                  const text = generateHadithComprehensiveBookletPrompt(
-                    targetUnit?.title || "الوحدة المقررة لمادة الحديث",
-                    targetUnit?.lessons || []
-                  );
-                  navigator.clipboard.writeText(text);
-                  setCopiedBookletToon(true);
-                  setTimeout(() => setCopiedBookletToon(false), 3000);
-                }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500/20 to-amber-600/30 hover:from-amber-500/30 hover:to-amber-600/40 text-xs text-amber-300 font-extrabold transition-all cursor-pointer border border-amber-400/40 shadow-sm"
-                title="نسخ برومبت البوكليت الشامل (الخيار أ) لمادة الحديث للذكاء الاصطناعي بنقرة واحدة"
-              >
-                {copiedBookletToon ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-green-400" />
-                ) : (
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                )}
-                <span>{copiedBookletToon ? "تم نسخ برومبت البوكليت!" : "📋 برومبت بوكليت الحديث للـ AI"}</span>
-              </button>
-            )}
-
-            {/* Copy TOON Prompt */}
             <button
               onClick={() => {
-                const text = generateToonPromptTemplate(selectedSubject, "بنك الأسئلة والتمارين");
-                navigator.clipboard.writeText(text);
-                setCopiedToon(true);
-                setTimeout(() => setCopiedToon(false), 3000);
+                setImportTab("toon");
+                setShowImportBox(true);
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-xs text-amber-400 font-bold transition-colors cursor-pointer border border-amber-500/20"
-              title="نسخ برومبت وقالب TOON للذكاء الاصطناعي بنقرة واحدة"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/15 hover:bg-primary/25 text-xs text-primary font-bold transition-colors cursor-pointer border border-primary/30"
+              title="فتح لوحة اقتراح برومبت TOON واستيراد الأسئلة"
             >
-              {copiedToon ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-green-400" />
-              ) : (
-                <Sparkles className="w-3.5 h-3.5" />
-              )}
-              <span>{copiedToon ? "تم نسخ قالب TOON!" : "قالب TOON للـ AI"}</span>
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>استيراد وبرومبت TOON ({selectedSubject})</span>
             </button>
 
             <button
@@ -350,28 +318,77 @@ export default function QuestionsBankPage() {
                 </label>
               </div>
             ) : (
-              <div className="space-y-2">
-                <p className="text-[11px] text-on-surface-muted leading-relaxed">
-                  الصق ناتج الذكاء الاصطناعي بصيغة TOON الخاصة ببنك الأسئلة أدناه:
-                </p>
-                <textarea
-                  value={toonInput}
-                  onChange={(e) => setToonInput(e.target.value)}
-                  placeholder={`questions[N]{lesson_title,type,difficulty,instruction,options,answer,explanation}:\n  "الدرس الأول",mcq,easy,"نص السؤال","أ/ب/ج/د","أ","التعليل"...`}
-                  rows={4}
-                  className="w-full bg-[#0b0f19] border border-white/10 rounded-xl p-3 text-xs text-on-surface font-mono focus:outline-none focus:border-amber-400/50 resize-y"
-                />
-                <button
-                  onClick={() => {
-                    const parsed = parseToonText(toonInput, selectedSubject);
-                    setImportResult(parsed);
-                  }}
-                  disabled={!toonInput.trim()}
-                  className="px-4 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed border border-amber-500/30"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>تحليل ومعاينة أسئلة TOON</span>
-                </button>
+              <div className="space-y-3">
+                {/* Merged Prompt Suggestion / Download Bar directly above the Import Box */}
+                <div className="p-3 rounded-xl bg-surface-container border border-white/10 flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-bold text-on-surface">
+                      1. اقتراح التنزيل / نسخ برومبت TOON ({selectedSubject})
+                    </div>
+                    <p className="text-[11px] text-on-surface-muted">
+                      انسخ البرومبت للذكاء الاصطناعي ثم الصق الناتج في مربع الاستيراد أسفله مباشرة.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const text = generateToonPromptTemplate(selectedSubject, "بنك الأسئلة والتمارين");
+                        navigator.clipboard.writeText(text);
+                        setCopiedToon(true);
+                        setTimeout(() => setCopiedToon(false), 3000);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/15 hover:bg-primary/25 text-xs text-primary font-bold transition-colors cursor-pointer border border-primary/30"
+                    >
+                      {copiedToon ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <Sparkles className="w-3.5 h-3.5" />}
+                      <span>{copiedToon ? "تم نسخ برومبت TOON!" : `نسخ برومبت ${selectedSubject}`}</span>
+                    </button>
+                    {selectedSubject === "حديث" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const targetUnit = units.find((u) => u.id === selectedUnitFilter) || units[0];
+                          const text = generateHadithComprehensiveBookletPrompt(
+                            targetUnit?.title || "الوحدة المقررة لمادة الحديث",
+                            targetUnit?.lessons || []
+                          );
+                          navigator.clipboard.writeText(text);
+                          setCopiedBookletToon(true);
+                          setTimeout(() => setCopiedBookletToon(false), 3000);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-high hover:bg-white/10 text-xs text-on-surface font-bold transition-colors cursor-pointer border border-white/10"
+                      >
+                        {copiedBookletToon ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <Sparkles className="w-3.5 h-3.5 text-primary" />}
+                        <span>{copiedBookletToon ? "تم نسخ برومبت البوكليت!" : "📋 برومبت بوكليت الحديث"}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Import Box directly underneath */}
+                <div className="space-y-2">
+                  <div className="text-xs font-bold text-on-surface">
+                    2. مربع استيراد كود TOON:
+                  </div>
+                  <textarea
+                    value={toonInput}
+                    onChange={(e) => setToonInput(e.target.value)}
+                    placeholder={`questions[N]{lesson_title,type,difficulty,instruction,options,answer,explanation}:\n  "الدرس الأول",mcq,easy,"نص السؤال","أ/ب/ج/د","أ","التعليل"...`}
+                    rows={4}
+                    className="w-full bg-[#0b0f19] border border-white/10 rounded-xl p-3 text-xs text-on-surface font-mono focus:outline-none focus:border-primary/50 resize-y"
+                  />
+                  <button
+                    onClick={() => {
+                      const parsed = parseToonText(toonInput, selectedSubject);
+                      setImportResult(parsed);
+                    }}
+                    disabled={!toonInput.trim()}
+                    className="px-4 py-1.5 rounded-lg bg-primary text-[#0b0f19] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>تحليل ومعاينة أسئلة TOON</span>
+                  </button>
+                </div>
               </div>
             )}
 

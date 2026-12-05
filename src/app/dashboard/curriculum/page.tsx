@@ -21,6 +21,7 @@ import { parseExcelFile, ParseResult } from "@/lib/excel-importer";
 import {
   generateToonPromptTemplate,
   generateLessonQuestionsToonPrompt,
+  generateHadithComprehensiveBookletPrompt,
   parseToonText,
 } from "@/lib/toon-parser";
 import { parseDslToCards, serializeCardsToDsl } from "@/lib/dsl-converter";
@@ -111,6 +112,15 @@ export default function UnifiedCurriculumPage() {
   const [loadingQuestions, setLoadingQuestions] = useState(false);
   const [questionModalOpen, setQuestionModalOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<QuizQuestion | null>(null);
+
+  // Selected Unit Comprehensive Exam (3 stages inside curriculum workspace, no explanation)
+  const [selectedUnitExamUnitId, setSelectedUnitExamUnitId] = useState<string | null>(null);
+  const [activeExamStage, setActiveExamStage] = useState<1 | 2 | 3>(1);
+  const [unitExamQuestions, setUnitExamQuestions] = useState<QuizQuestion[]>([]);
+  const [loadingUnitExamQuestions, setLoadingUnitExamQuestions] = useState(false);
+  const [unitExamToonInput, setUnitExamToonInput] = useState("");
+  const [copiedUnitExamToon, setCopiedUnitExamToon] = useState(false);
+  const [isImportingUnitExamToon, setIsImportingUnitExamToon] = useState(false);
 
   // Dedicated Lesson TOON Questions Import Modal
   const [isLessonToonModalOpen, setIsLessonToonModalOpen] = useState(false);
@@ -362,7 +372,31 @@ export default function UnifiedCurriculumPage() {
     setExpandedUnits(expanded);
   }
 
+  async function loadUnitExamQuestions(unitId: string) {
+    setLoadingUnitExamQuestions(true);
+    try {
+      const allQ = await getAllQuestions(selectedSubject);
+      const filtered = allQ.filter((q) => q.lessonId === `unit_exam_${unitId}`);
+      setUnitExamQuestions(filtered);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoadingUnitExamQuestions(false);
+    }
+  }
+
+  function selectUnitExam(unitId: string) {
+    setSelectedUnitId(unitId);
+    setImportTargetUnitId(unitId);
+    setSelectedLesson(null);
+    setSelectedUnitExamUnitId(unitId);
+    setCards([]);
+    setSavedSuccess(false);
+    loadUnitExamQuestions(unitId);
+  }
+
   function selectLesson(unitId: string, lesson: Lesson) {
+    setSelectedUnitExamUnitId(null);
     setSelectedUnitId(unitId);
     setImportTargetUnitId(unitId);
     setSelectedLesson(lesson);
@@ -685,6 +719,7 @@ export default function UnifiedCurriculumPage() {
     try {
       await deleteQuestion(qId);
       setLessonQuestions((prev) => prev.filter((q) => q.id !== qId));
+      setUnitExamQuestions((prev) => prev.filter((q) => q.id !== qId));
     } catch (e) {
       alert("حدث خطأ أثناء حذف السؤال");
     }
@@ -812,20 +847,6 @@ export default function UnifiedCurriculumPage() {
               accept=".xlsx,.xls"
               className="hidden"
             />
-
-            {/* Contextual TOON Prompt File Download Button */}
-            <button
-              onClick={handleDownloadToonTemplate}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-xs text-amber-400 font-bold transition-colors cursor-pointer border border-amber-500/20"
-              title={`تنزيل ملف نصي يحتوي على قواعد وقالب TOON لمادة (${selectedSubject})`}
-            >
-              {downloadedToon ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-green-400" />
-              ) : (
-                <Download className="w-3.5 h-3.5" />
-              )}
-              <span>{downloadedToon ? "تم تنزيل ملف TOON!" : `تنزيل TOON (${selectedSubject})`}</span>
-            </button>
 
             {/* Contextual Template Download */}
             <button
@@ -1203,17 +1224,18 @@ export default function UnifiedCurriculumPage() {
                           )}
 
                           {/* Fixed Automatic Unit Exam Footer */}
-                          <a
-                            href={`/dashboard/questions?subject=${encodeURIComponent(
-                              selectedSubject
-                            )}&unitId=${encodeURIComponent(unit.id)}&lessonId=${encodeURIComponent(
-                              `unit_exam_${unit.id}`
-                            )}`}
-                            className="mt-1.5 flex items-center justify-between p-2 rounded-lg bg-primary/10 border border-primary/25 text-on-surface hover:bg-primary/20 transition-colors text-xs font-bold"
+                          <button
+                            type="button"
+                            onClick={() => selectUnitExam(unit.id)}
+                            className={`w-full mt-1.5 flex items-center justify-between p-2 rounded-lg border transition-colors text-xs font-bold cursor-pointer ${
+                              selectedUnitExamUnitId === unit.id
+                                ? "bg-primary/20 border-primary text-primary"
+                                : "bg-primary/10 border-primary/25 text-on-surface hover:bg-primary/20"
+                            }`}
                           >
                             <span className="truncate">🏆 الامتحان الشامل للوحدة (3 مراحل)</span>
-                            <span className="text-[10px] text-primary shrink-0">إدارة الأسئلة ←</span>
-                          </a>
+                            <span className="text-[10px] text-primary shrink-0">فتح ←</span>
+                          </button>
                         </div>
                       )}
                       </div>
@@ -1519,6 +1541,249 @@ export default function UnifiedCurriculumPage() {
                   </div>
                 )}
               </>
+            ) : selectedUnitExamUnitId ? (
+              (() => {
+                const examUnit = units.find((u) => u.id === selectedUnitExamUnitId);
+                const stageQuestions = unitExamQuestions.filter((q) => {
+                  const s = Number(q.data?.examStage || q.examStage || 1);
+                  return s === activeExamStage;
+                });
+
+                const stageTabs: { stage: 1 | 2 | 3; label: string; desc: string }[] = [
+                  { stage: 1, label: "الامتحان الأول", desc: "الأكثر تكراراً (90%)" },
+                  { stage: 2, label: "الامتحان الثاني", desc: "متوسطة الذكر (70%)" },
+                  { stage: 3, label: "الامتحان الثالث", desc: "الأصعب (50%)" },
+                ];
+
+                return (
+                  <>
+                    {/* Unit Exam Header (No Explanation) */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/5">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-primary" />
+                          <h2 className="text-base font-bold text-on-surface">
+                            🏆 الامتحان الشامل — {examUnit?.title || "الوحدة"}
+                          </h2>
+                        </div>
+                        <p className="text-[11px] text-on-surface-muted">
+                          نظام الامتحان الرسمي من 3 مراحل متتالية (لا يوجد شرح لهذا القسم) • المادة: {selectedSubject}
+                        </p>
+                      </div>
+
+                      <button
+                        onClick={() => {
+                          setEditingQuestion(null);
+                          setQuestionModalOpen(true);
+                        }}
+                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-[#0b0f19] font-bold text-xs hover:brightness-105 transition-all cursor-pointer shadow-sm"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>+ إضافة سؤال للامتحان {activeExamStage}</span>
+                      </button>
+                    </div>
+
+                    {/* 3 Side-by-Side Exam Stage Tabs */}
+                    <div className="grid grid-cols-3 gap-2 border-b border-white/5 pb-3">
+                      {stageTabs.map((t) => {
+                        const count = unitExamQuestions.filter(
+                          (q) => Number(q.data?.examStage || q.examStage || 1) === t.stage
+                        ).length;
+                        const isActive = activeExamStage === t.stage;
+                        return (
+                          <button
+                            key={t.stage}
+                            type="button"
+                            onClick={() => setActiveExamStage(t.stage)}
+                            className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer ${
+                              isActive
+                                ? "bg-primary/15 border-primary text-primary shadow-sm"
+                                : "bg-surface-container/60 border-white/5 text-on-surface-muted hover:text-on-surface hover:bg-surface-container"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-xs font-extrabold">{t.label}</span>
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/20">
+                                {count}
+                              </span>
+                            </div>
+                            <div className="text-[10px] opacity-80 mt-0.5">{t.desc}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Merged TOON Section: Prompt Suggestion Button + Import Box Directly Underneath */}
+                    <div className="p-3.5 rounded-xl bg-surface-container/50 border border-white/10 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-bold text-on-surface">
+                            استيراد وتوليد أسئلة الامتحان {activeExamStage} بنظام TOON ({selectedSubject})
+                          </div>
+                          <div className="text-[11px] text-on-surface-muted">
+                            اضغط زر اقتراح التنزيل لنسخ برومبت TOON، ثم الصق المخرجات في المربع أسفله مباشرة.
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const promptText =
+                              selectedSubject === "حديث"
+                                ? generateHadithComprehensiveBookletPrompt(
+                                    examUnit?.title || "الوحدة",
+                                    examUnit?.lessons || [],
+                                    activeExamStage
+                                  )
+                                : generateToonPromptTemplate(selectedSubject, examUnit?.title || "الوحدة");
+                            navigator.clipboard.writeText(promptText);
+                            setCopiedUnitExamToon(true);
+                            setTimeout(() => setCopiedUnitExamToon(false), 3000);
+                          }}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/15 hover:bg-primary/25 text-xs text-primary font-bold transition-colors cursor-pointer border border-primary/30"
+                        >
+                          {copiedUnitExamToon ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {copiedUnitExamToon
+                              ? "تم نسخ برومبت الامتحان!"
+                              : `اقتراح التنزيل / نسخ برومبت TOON (${selectedSubject})`}
+                          </span>
+                        </button>
+                      </div>
+
+                      <textarea
+                        value={unitExamToonInput}
+                        onChange={(e) => setUnitExamToonInput(e.target.value)}
+                        placeholder={`الصق جدول TOON هنا لاستيراد أسئلة الامتحان ${activeExamStage} مباشرة...`}
+                        rows={3}
+                        className="w-full bg-[#0b0f19] border border-white/10 rounded-xl p-2.5 text-xs text-on-surface font-mono focus:outline-none focus:border-primary/50 resize-y"
+                      />
+
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          disabled={!unitExamToonInput.trim() || isImportingUnitExamToon}
+                          onClick={async () => {
+                            if (!examUnit) return;
+                            setIsImportingUnitExamToon(true);
+                            try {
+                              const parsed = parseToonText(
+                                unitExamToonInput,
+                                selectedSubject,
+                                examUnit.id,
+                                examUnit.title
+                              );
+                              if (parsed.allQuestions.length === 0) {
+                                alert("لم يتم العثور على أسئلة صالحة في نص TOON.");
+                                return;
+                              }
+                              const readyQuestions: QuizQuestion[] = parsed.allQuestions.map((q) => ({
+                                ...q,
+                                lessonId: `unit_exam_${examUnit.id}`,
+                                lessonTitle: `الامتحان الشامل — المرحلة ${activeExamStage}`,
+                                unitId: examUnit.id,
+                                unitTitle: examUnit.title,
+                                examStage: activeExamStage,
+                                data: {
+                                  ...q.data,
+                                  examStage: activeExamStage,
+                                },
+                              }));
+                              await batchSaveQuestions(readyQuestions);
+                              setUnitExamToonInput("");
+                              await loadUnitExamQuestions(examUnit.id);
+                              setSavedSuccess(true);
+                              setTimeout(() => setSavedSuccess(false), 3000);
+                            } catch (err) {
+                              console.error(err);
+                              alert("حدث خطأ أثناء استيراد أسئلة TOON");
+                            } finally {
+                              setIsImportingUnitExamToon(false);
+                            }
+                          }}
+                          className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-primary text-[#0b0f19] font-bold text-xs hover:brightness-105 disabled:opacity-40 transition-all cursor-pointer"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>
+                            {isImportingUnitExamToon
+                              ? "جاري الاستيراد..."
+                              : `استيراد للامتحان ${activeExamStage}`}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Stage Questions List */}
+                    {loadingUnitExamQuestions ? (
+                      <div className="py-10 text-center text-xs text-on-surface-muted">
+                        جاري تحميل أسئلة الامتحان...
+                      </div>
+                    ) : stageQuestions.length === 0 ? (
+                      <div className="py-10 text-center rounded-xl border border-dashed border-white/10 text-xs text-on-surface-muted">
+                        لا توجد أسئلة مضافة بعد في {stageTabs[activeExamStage - 1].label}. أضف سؤالاً يدوياً أو استورده بصيغة TOON أعلاه.
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {stageQuestions.map((q) => (
+                          <div
+                            key={q.id}
+                            className="p-3.5 rounded-xl bg-surface-container/60 border border-white/5 flex items-start justify-between gap-3 hover:border-white/10 transition-colors"
+                          >
+                            <div className="space-y-1 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="px-2 py-0.5 rounded bg-white/5 text-[10px] font-semibold text-primary border border-white/5">
+                                  {q.type}
+                                </span>
+                                {Number(q.data?.repeatCount || q.repeatCount || 0) > 0 && (
+                                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-[10px] font-bold text-emerald-400 border border-emerald-500/30">
+                                    تكرر {q.data?.repeatCount || q.repeatCount} مرات
+                                  </span>
+                                )}
+                                <span className="text-xs font-bold text-on-surface">
+                                  {q.data?.question ||
+                                    q.data?.statement ||
+                                    q.data?.sentence ||
+                                    q.data?.contextTitle ||
+                                    q.instruction ||
+                                    "سؤال بدون عنوان"}
+                                </span>
+                              </div>
+                              {q.data?.explanation && (
+                                <p className="text-[11px] text-on-surface-muted line-clamp-1">
+                                  التعليل: {q.data.explanation}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() => {
+                                  setEditingQuestion(q);
+                                  setQuestionModalOpen(true);
+                                }}
+                                className="p-1.5 rounded-lg hover:bg-white/5 text-on-surface-muted hover:text-primary transition-colors cursor-pointer"
+                                title="تعديل السؤال"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteQuestion(q.id)}
+                                className="p-1.5 rounded-lg hover:bg-white/5 text-on-surface-muted hover:text-error transition-colors cursor-pointer"
+                                title="حذف السؤال"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                );
+              })()
             ) : (
               <div className="py-20 text-center space-y-2 text-on-surface-muted">
                 <BookOpen className="w-8 h-8 mx-auto opacity-40 text-primary" />
@@ -1591,13 +1856,22 @@ export default function UnifiedCurriculumPage() {
         onClose={() => setQuestionModalOpen(false)}
         onSave={async (q) => {
           await saveQuestion(q);
-          if (selectedLesson) await loadLessonQuestions();
+          if (selectedUnitExamUnitId) {
+            await loadUnitExamQuestions(selectedUnitExamUnitId);
+          } else if (selectedLesson) {
+            await loadLessonQuestions();
+          }
         }}
         initialQuestion={editingQuestion}
         subjectName={selectedSubject}
         units={units}
-        defaultUnitId={selectedUnitId || undefined}
-        defaultLessonId={selectedLesson?.id || undefined}
+        defaultUnitId={selectedUnitExamUnitId || selectedUnitId || undefined}
+        defaultLessonId={
+          selectedUnitExamUnitId
+            ? `unit_exam_${selectedUnitExamUnitId}`
+            : selectedLesson?.id || undefined
+        }
+        defaultExamStage={selectedUnitExamUnitId ? activeExamStage : undefined}
       />
 
       {/* Excel / TOON Import Preview & Confirmation Modal */}
