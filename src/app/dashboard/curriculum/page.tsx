@@ -22,7 +22,7 @@ import { parseExcelFile, ParseResult } from "@/lib/excel-importer";
 import {
   generateToonPromptTemplate,
   generateLessonQuestionsToonPrompt,
-  generateHadithComprehensiveBookletPrompt,
+  generateSubjectBookletPrompt,
   parseToonText,
 } from "@/lib/toon-parser";
 import { parseDslToCards, serializeCardsToDsl } from "@/lib/dsl-converter";
@@ -1727,14 +1727,12 @@ export default function UnifiedCurriculumPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              const promptText =
-                                selectedSubject === "حديث"
-                                  ? generateHadithComprehensiveBookletPrompt(
-                                      examUnit?.title || "الوحدة",
-                                      examUnit?.lessons || [],
-                                      activeExamStage
-                                    )
-                                  : generateToonPromptTemplate(selectedSubject, examUnit?.title || "الوحدة");
+                              const promptText = generateSubjectBookletPrompt(
+                                selectedSubject,
+                                examUnit?.title || "الوحدة",
+                                examUnit?.lessons || [],
+                                activeExamStage
+                              );
                               const blob = new Blob([promptText], { type: "text/plain;charset=utf-8" });
                               const url = URL.createObjectURL(blob);
                               const a = document.createElement("a");
@@ -1762,14 +1760,12 @@ export default function UnifiedCurriculumPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              const promptText =
-                                selectedSubject === "حديث"
-                                  ? generateHadithComprehensiveBookletPrompt(
-                                      examUnit?.title || "الوحدة",
-                                      examUnit?.lessons || [],
-                                      activeExamStage
-                                    )
-                                  : generateToonPromptTemplate(selectedSubject, examUnit?.title || "الوحدة");
+                              const promptText = generateSubjectBookletPrompt(
+                                selectedSubject,
+                                examUnit?.title || "الوحدة",
+                                examUnit?.lessons || [],
+                                activeExamStage
+                              );
                               navigator.clipboard.writeText(promptText);
                               setCopiedUnitExamToon(true);
                               setTimeout(() => setCopiedUnitExamToon(false), 3000);

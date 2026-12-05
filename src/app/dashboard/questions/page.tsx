@@ -16,7 +16,7 @@ import { generateSubjectExcelTemplate, downloadExcelFile } from "@/lib/excel-tem
 import { parseExcelFile, ParseResult } from "@/lib/excel-importer";
 import {
   generateToonPromptTemplate,
-  generateHadithComprehensiveBookletPrompt,
+  generateSubjectBookletPrompt,
   parseToonText,
 } from "@/lib/toon-parser";
 import { QuestionEditorModal } from "@/components/questions/QuestionEditorModal";
@@ -440,13 +440,14 @@ export default function QuestionsBankPage() {
                       {copiedToon ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <Sparkles className="w-3.5 h-3.5" />}
                       <span>{copiedToon ? "تم نسخ برومبت TOON!" : `نسخ برومبت ${selectedSubject}`}</span>
                     </button>
-                    {selectedSubject === "حديث" && (
+                    {["حديث", "توحيد", "تفسير"].includes(selectedSubject) && (
                       <button
                         type="button"
                         onClick={() => {
                           const targetUnit = units.find((u) => u.id === selectedUnitFilter) || units[0];
-                          const text = generateHadithComprehensiveBookletPrompt(
-                            targetUnit?.title || "الوحدة المقررة لمادة الحديث",
+                          const text = generateSubjectBookletPrompt(
+                            selectedSubject,
+                            targetUnit?.title || `الوحدة المقررة لمادة ${selectedSubject}`,
                             targetUnit?.lessons || []
                           );
                           navigator.clipboard.writeText(text);
@@ -456,20 +457,20 @@ export default function QuestionsBankPage() {
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-high hover:bg-white/10 text-xs text-on-surface font-bold transition-colors cursor-pointer border border-white/10"
                       >
                         {copiedBookletToon ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <Sparkles className="w-3.5 h-3.5 text-primary" />}
-                        <span>{copiedBookletToon ? "تم نسخ برومبت البوكليت!" : "📋 برومبت بوكليت الحديث"}</span>
+                        <span>{copiedBookletToon ? "تم نسخ برومبت البوكليت!" : `📋 برومبت بوكليت ${selectedSubject}`}</span>
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => {
                         const targetUnit = units.find((u) => u.id === selectedUnitFilter) || units[0];
-                        const text =
-                          selectedSubject === "حديث"
-                            ? generateHadithComprehensiveBookletPrompt(
-                                targetUnit?.title || "الوحدة المقررة لمادة الحديث",
-                                targetUnit?.lessons || []
-                              )
-                            : generateToonPromptTemplate(selectedSubject, targetUnit?.title || "بنك الأسئلة والتمارين");
+                        const text = ["حديث", "توحيد", "تفسير"].includes(selectedSubject)
+                          ? generateSubjectBookletPrompt(
+                              selectedSubject,
+                              targetUnit?.title || `الوحدة المقررة لمادة ${selectedSubject}`,
+                              targetUnit?.lessons || []
+                            )
+                          : generateToonPromptTemplate(selectedSubject, targetUnit?.title || "بنك الأسئلة والتمارين");
                         const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement("a");
