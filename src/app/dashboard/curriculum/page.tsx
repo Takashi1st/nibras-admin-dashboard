@@ -579,6 +579,15 @@ export default function UnifiedCurriculumPage() {
           aqli_proof: "",
         };
         break;
+      case "sarfRule":
+        initialExtra = {
+          title: "",
+          category: "",
+          rulingBadge: "واجب",
+          rule: "",
+          items: [{ word: "", origin: "", pattern: "", changeAndReason: "" }],
+        };
+        break;
       case "tawheedDetails":
         initialExtra = {
           title: "",
@@ -2368,7 +2377,9 @@ export default function UnifiedCurriculumPage() {
                                   key={cIdx}
                                   className="px-2 py-0.5 rounded-md bg-surface-container text-[10px] text-on-surface-muted border border-white/5"
                                 >
-                                  {c.type === "tawheedRuling"
+                                  {c.type === "sarfRule"
+                                    ? "✨ قاعدة صرفية"
+                                    : c.type === "tawheedRuling"
                                     ? "⚖️ تأصيل وحكم"
                                     : c.type === "tawheedDetails"
                                     ? selectedSubject === "حديث"

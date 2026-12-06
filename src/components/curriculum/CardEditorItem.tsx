@@ -128,6 +128,12 @@ const CARD_META: Record<
     color: "text-slate-300 bg-slate-500/10 border-slate-500/30",
     badge: "عام",
   },
+  sarfRule: {
+    title: "بطاقة القاعدة والتحويل الصرفي",
+    icon: Sparkles,
+    color: "text-amber-400 bg-amber-500/10 border-amber-500/30",
+    badge: "صرف",
+  },
 };
 
 export function CardEditorItem({
@@ -321,6 +327,145 @@ export function CardEditorItem({
                     className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary leading-relaxed"
                   />
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* 0. Sarf Rule */}
+          {card.type === "sarfRule" && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-outline mb-1">
+                    عنوان الموضع أو القاعدة
+                  </label>
+                  <input
+                    type="text"
+                    value={extra.title || ""}
+                    onChange={(e) => updateExtra("title", e.target.value)}
+                    placeholder="مثال: اجتماع واوين في صدر الكلمة"
+                    className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-outline mb-1">
+                    الباب الصرفي
+                  </label>
+                  <input
+                    type="text"
+                    value={extra.category || ""}
+                    onChange={(e) => updateExtra("category", e.target.value)}
+                    placeholder="مثال: إبدال الواو همزة"
+                    className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-outline mb-1">
+                    شارة الحكم
+                  </label>
+                  <input
+                    type="text"
+                    value={extra.rulingBadge || ""}
+                    onChange={(e) => updateExtra("rulingBadge", e.target.value)}
+                    placeholder="مثال: واجب / جائز / قياسي"
+                    className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-outline mb-1">
+                  نص القاعدة والشرط الصرفي
+                </label>
+                <textarea
+                  rows={2}
+                  value={extra.rule || ""}
+                  onChange={(e) => updateExtra("rule", e.target.value)}
+                  placeholder="اكتب القاعدة الصرفية كاملة..."
+                  className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-semibold text-outline">
+                    أمثلة التحويل الصرفي (الكلمة ← الأصل | الوزن + التغيير والسبب)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateExtra("items", [
+                        ...(Array.isArray(extra.items) ? extra.items : []),
+                        { word: "", origin: "", pattern: "", changeAndReason: "" },
+                      ])
+                    }
+                    className="text-[11px] font-bold text-amber-400 hover:underline"
+                  >
+                    + إضافة مثال
+                  </button>
+                </div>
+                {(Array.isArray(extra.items) ? extra.items : []).map((it: any, idx: number) => (
+                  <div key={idx} className="p-3 rounded-xl bg-surface-lowest border border-outline-variant/20 space-y-2">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        value={it.word || ""}
+                        onChange={(e) => {
+                          const next = [...extra.items];
+                          next[idx] = { ...next[idx], word: e.target.value };
+                          updateExtra("items", next);
+                        }}
+                        placeholder="الكلمة (مثال: أُولَى)"
+                        className="text-xs p-2 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface"
+                      />
+                      <input
+                        type="text"
+                        value={it.origin || ""}
+                        onChange={(e) => {
+                          const next = [...extra.items];
+                          next[idx] = { ...next[idx], origin: e.target.value };
+                          updateExtra("items", next);
+                        }}
+                        placeholder="الأصل (مثال: وُوْلَى)"
+                        className="text-xs p-2 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface"
+                      />
+                      <input
+                        type="text"
+                        value={it.pattern || ""}
+                        onChange={(e) => {
+                          const next = [...extra.items];
+                          next[idx] = { ...next[idx], pattern: e.target.value };
+                          updateExtra("items", next);
+                        }}
+                        placeholder="الوزن (مثال: فُعْلَى)"
+                        className="text-xs p-2 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={it.changeAndReason || ""}
+                        onChange={(e) => {
+                          const next = [...extra.items];
+                          next[idx] = { ...next[idx], changeAndReason: e.target.value };
+                          updateExtra("items", next);
+                        }}
+                        placeholder="التغيير والسبب..."
+                        className="flex-1 text-xs p-2 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = extra.items.filter((_: any, i: number) => i !== idx);
+                          updateExtra("items", next);
+                        }}
+                        className="text-[11px] text-rose-400 px-2 py-1 rounded hover:bg-rose-500/10"
+                      >
+                        حذف
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}

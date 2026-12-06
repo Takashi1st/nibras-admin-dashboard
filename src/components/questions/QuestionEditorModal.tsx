@@ -98,6 +98,12 @@ const QUESTION_TYPES: {
     badge: "بوكليت أزهري",
     defaultInstruction: "أجب في ورقة الإجابة المسطرة ✍️",
   },
+  {
+    type: "sarf_transform",
+    label: "تحليل وتحويل صرفي (صرف)",
+    badge: "صرف",
+    defaultInstruction: "حلّل الكلمة التالية صرفياً ببيان أصلها ووزنها والتغيير الحاصل فيها:",
+  },
 ];
 
 export function QuestionEditorModal({
@@ -278,9 +284,9 @@ export function QuestionEditorModal({
         );
       } else if (initialQuestion.type === "rearrangement") {
         setTargetSentence(d.targetSentence || d.sentence || "");
-      } else if (initialQuestion.type === "multi_text_field") {
+      } else if (initialQuestion.type === "multi_text_field" || initialQuestion.type === "sarf_transform") {
         setMtfContextTitle(d.contextTitle || "");
-        setMtfContextText(d.contextText || d.hadithText || d.text || "");
+        setMtfContextText(d.word || d.contextText || d.hadithText || d.text || "");
         setMtfWordsPool(Array.isArray(d.contextWords) ? d.contextWords.join(" || ") : "");
         if (Array.isArray(d.items) && d.items.length > 0) {
           setMtfItems(
@@ -411,22 +417,27 @@ export function QuestionEditorModal({
           break;
         }
 
-        case "multi_text_field": {
+        case "multi_text_field":
+        case "sarf_transform": {
           const parsedWords = mtfWordsPool
             .split(/\|\||[,،]/)
             .map((w) => w.trim())
             .filter(Boolean);
-          data.contextTitle = mtfContextTitle.trim();
-          data.contextType = parsedWords.length > 0 ? "words_pool" : "general";
+          data.contextTitle = mtfContextTitle.trim() || (qType === "sarf_transform" ? "الكلمة المستهدفة" : "");
+          data.contextType = qType === "sarf_transform" ? "sarf" : (parsedWords.length > 0 ? "words_pool" : "general");
           if (parsedWords.length > 0) {
             data.contextWords = parsedWords;
           }
           if (mtfContextText.trim()) {
             data.contextText = mtfContextText.trim();
+            if (qType === "sarf_transform") {
+              data.word = mtfContextText.trim();
+            }
           }
           data.items = mtfItems.map((it) => ({
             label: it.label.trim(),
             placeholder: it.placeholder.trim(),
+            hint: it.placeholder.trim(),
             modelAnswer: it.modelAnswer.trim(),
             acceptedKeywords: it.keywords.split(/[,،|]/).map((k) => k.trim()).filter(Boolean),
           }));
@@ -1173,8 +1184,8 @@ export function QuestionEditorModal({
                 </div>
               )}
 
-              {/* 10. Multi-Text Field (كراسة البوكليت - حقول متعددة مسطرة) */}
-              {qType === "multi_text_field" && (
+              {/* 10. Multi-Text Field & Sarf Transform */}
+              {(qType === "multi_text_field" || qType === "sarf_transform") && (
                 <div className="space-y-4">
                   {/* السياق العلوي المبسط */}
                   <div className="p-3 rounded-xl bg-surface-low border border-white/5 space-y-3">

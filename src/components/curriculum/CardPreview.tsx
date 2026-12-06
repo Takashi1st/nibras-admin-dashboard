@@ -68,6 +68,48 @@ export function CardPreview({ cards, lessonTitle }: Props) {
             key={idx}
             className="rounded-2xl bg-surface-container/70 border border-outline-variant/30 p-4 shadow-md space-y-3"
           >
+            {/* 0. Sarf Rule Card Preview */}
+            {card.type === "sarfRule" && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-on-surface">
+                    {extra.title || "القاعدة والتحويل الصرفي"}
+                  </span>
+                  {extra.rulingBadge && (
+                    <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-amber-500 text-surface-lowest font-black">
+                      {extra.rulingBadge}
+                    </span>
+                  )}
+                </div>
+                {extra.rule && (
+                  <p className="p-2.5 rounded-xl bg-surface-low/80 text-[11px] text-on-surface-variant border border-amber-500/20">
+                    {extra.rule}
+                  </p>
+                )}
+                {Array.isArray(extra.items) && extra.items.length > 0 && (
+                  <div className="space-y-1.5">
+                    {extra.items.map((it: any, idx: number) => (
+                      <div key={idx} className="p-2 rounded-xl bg-surface-low/80 border border-outline-variant/20 text-[11px] space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-amber-400">
+                            {it.word} {it.origin ? `← ${it.origin}` : ""}
+                          </span>
+                          {it.pattern && (
+                            <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">
+                              {it.pattern}
+                            </span>
+                          )}
+                        </div>
+                        {it.changeAndReason && (
+                          <p className="text-on-surface-muted">{it.changeAndReason}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* 1. Tawheed Ruling Card Preview */}
             {card.type === "tawheedRuling" && (
               <div className="space-y-3">

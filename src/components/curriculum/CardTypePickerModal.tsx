@@ -151,6 +151,14 @@ const CATEGORIES: CategoryGroup[] = [
     subjectMatch: ["نحو", "صرف", "بلاغة", "أدب"],
     cards: [
       {
+        type: "sarfRule",
+        title: "القاعدة والتحويل الصرفي",
+        subtitle: "عرض القاعدة الصرفية وحكمها مع مسار التحويل (الكلمة ← الأصل | الوزن + التغيير والسبب)",
+        icon: Sparkles,
+        color: "text-amber-400 bg-amber-500/10 border-amber-500/30",
+        badge: "صرف",
+      },
+      {
         type: "wordMeaning",
         title: "قاموس المفردات والشواهد اللغوية",
         subtitle: "قائمة مصطلحات وكلمات الدرس مع معانيها وشواهدها بأسلوب تفاعلي",

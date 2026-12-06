@@ -643,6 +643,7 @@ export default function QuestionsBankPage() {
               <option value="sorting">تصنيف</option>
               <option value="short_answer">سؤال مقالي قصير (علل)</option>
               <option value="multi_text_field">كراسة البوكليت (حقول مسطرة)</option>
+              <option value="sarf_transform">تحليل وتحويل صرفي (صرف)</option>
             </select>
           </div>
         </div>

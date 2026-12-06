@@ -81,6 +81,11 @@ const TYPE_CONFIG: Record<
     color: "bg-primary/15 text-primary border-primary/30",
     badge: "بوكليت أزهري",
   },
+  sarf_transform: {
+    label: "تحليل وتحويل صرفي",
+    color: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+    badge: "صرف",
+  },
 };
 
 export function QuestionCardItem({ question, index, onEdit, onDelete }: Props) {

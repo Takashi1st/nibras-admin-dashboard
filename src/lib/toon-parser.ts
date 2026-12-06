@@ -357,9 +357,51 @@ export function generateHadithComprehensiveBookletPrompt(
   return generateSubjectBookletPrompt("حديث", unitTitle, lessons, examStage);
 }
 
+function generateSarfToonPrompt(unitTitle: string): string {
+  return `أنت خبير مناهج أزهرية ومساعد متخصص في استخراج وتفريغ دروس مادة (الصرف) لمنصة "نبراس الأزهر" بصيغة TOON.
+اقرأ صفحات الدرس المرفقة من كتاب الأزهر داخل (${unitTitle}) واستخرجها كاملةً بدقة وأمانة علمية تامة.
+
+=====================================================================
+أولاً: البطاقات المعتمدة لشرح دروس الصرف (cards)
+=====================================================================
+1) sarfRule (البطاقة المخصصة للقواعد والتحويلات الصرفية — المفضلة في الإبدال والإعلال والمواضع):
+- main_title: عنوان الموضع أو القاعدة (مثال: "الموضع الخامس: اجتماع واوين في صدر الكلمة").
+- content_or_items: نص القاعدة والشرط الصرفي كاملاً.
+- takhrij_or_subheader: الحكم والباب مفصولين بـ | (مثال: "واجب | إبدال الواو همزة" أو "قياسي | همزة الوصل").
+- narrator_or_extra: أمثلة التحويل الصرفي مفصولة بـ || بصيغة:
+  الكلمة => الأصل => الوزن => التغيير والسبب
+- extra_margin: (اختياري) شاهد ابن مالك أو القرآن أو التنبيه بصيغة: "عنوان :: المحتوى".
+
+2) tawheedDetails: لتفصيل الأحكام أو الشروط أو الحالات (كل حالة في خانة مستقلة بصيغة: العنصر => التوضيح).
+3) comparison: للموازنة بين مفهومين صرفيين (مثل همزة الوصل vs همزة القطع).
+4) hadithExplanation: لشرح أبيات ابن مالك والتنبيهات الصرفية (النقطة => الشرح).
+5) guessReveal: لأسئلة (علل) والفروق الدقيقة.
+6) microQuiz: للتحقق السريع.
+
+=====================================================================
+ثانياً: بطاقة السؤال المخصصة للصرف (sarf_transform) مع باقي أسئلة (questions)
+=====================================================================
+- sarf_transform (تحليل الكلمة صرفياً):
+  * instruction: "حلّل الكلمة التالية صرفياً ببيان أصلها ووزنها والتغيير الحاصل فيها:"
+  * question_text: الكلمة المستهدفة فقط (مثال: "أُولَى").
+  * options: الحقول الثلاثة مفصولة بـ || بصيغة:
+    الأصل => اكتب أصل الكلمة... => كلمات_مفتاحية_مفصولة_بـ_| => الإجابة النموذجية || الوزن => اكتب الوزن الصرفي... => كلمات_مفتاحية => الإجابة النموذجية || التغيير والسبب => اشرح التغيير وسببه... => كلمات_مفتاحية => الإجابة النموذجية
+  * answer: ملخص الإجابة النموذجية.
+  * explanation: القاعدة الصرفية المرجعية.
+
+=====================================================================
+التنسيق المطلوب إخراجه حصراً (TOON Format):
+=====================================================================
+cards[N]{lesson_title,card_type,main_title,content_or_items,takhrij_or_subheader,narrator_or_extra,extra_margin}:
+  "مواضع إبدال أحرف العلة همزة",sarfRule,"الموضع الخامس: اجتماع واوين في صدر الكلمة","إذا اجتمعت واوان في صدر الكلمة وكانت الثانية ساكنة أصلية، تُقلب الأولى همزة وجوباً للتخفيف.","واجب | إبدال الواو همزة","أُولَى => وُوْلَى => فُعْلَى => أُبدلت الواو الأولى همزة وجوباً؛ لأن الثانية ساكنة أصلية","شاهد ابن مالك :: وَهَمْزاً أَوَّلَ الوَاوَيْنِ رُدْ فِي بَدْءِ غَيْرِ شِبْهِ وُوْفِيَ الأَشُدْ"
+
+questions[M]{lesson_title,type,difficulty,instruction,question_text,options,answer,explanation}:
+  "مواضع إبدال أحرف العلة همزة",sarf_transform,medium,"حلّل الكلمة التالية صرفياً ببيان أصلها ووزنها والتغيير الحاصل فيها:","أُولَى","الأصل => اكتب أصل الكلمة... => وولى | ووولى => وُوْلَى || الوزن => اكتب الوزن الصرفي... => فعلى => فُعْلَى || التغيير والسبب => اشرح التغيير وسببه... => ابدلت | همزة | وجوبا | ساكنة => أُبدلت الواو الأولى همزة وجوباً؛ لأن الثانية ساكنة أصلية","الأصل: وُوْلَى | الوزن: فُعْلَى | التغيير: أبدلت الواو الأولى همزة وجوباً","تُقلب الواو الأولى همزة وجوباً إذا اجتمعت واوان في صدر الكلمة وكانت الثانية ساكنة أصلية."`;
+}
+
 const SUBJECT_TOON_PROMPTS: Partial<Record<SubjectName, (unitTitle: string) => string>> = {
   حديث: (unitTitle: string) => generateHadithToonPrompt(unitTitle),
-  // سيتم إضافة قوالب TOON المخصصة لباقي المواد بعد إنهاء تعديلات الامتحان الشامل
+  صرف: (unitTitle: string) => generateSarfToonPrompt(unitTitle),
 };
 
 export function generateToonPromptTemplate(
@@ -669,6 +711,13 @@ export function parseToonText(
       } else if (normType.includes("vocab") || normType.includes("معاني")) {
         type = "word_meaning";
       } else if (
+        normType.includes("sarf_transform") ||
+        normType.includes("sarftransform") ||
+        normType.includes("تحليل_صرفي") ||
+        normType.includes("تحويل_صرفي")
+      ) {
+        type = "sarf_transform";
+      } else if (
         normType.includes("multi_text") ||
         normType.includes("booklet") ||
         normType.includes("بوكليت") ||
@@ -832,39 +881,45 @@ export function parseToonText(
         data.categories = categories;
         data.buckets = buckets;
         data.items = items;
-      } else if (type === "multi_text_field") {
-        let contextType = "general";
-        let contextTitle = "كراسة البوكليت";
+      } else if (type === "multi_text_field" || type === "sarf_transform") {
+        let contextType = type === "sarf_transform" ? "sarf" : "general";
+        let contextTitle = type === "sarf_transform" ? "الكلمة المستهدفة" : "كراسة البوكليت";
         let contextText = "";
         let contextWords: string[] = [];
 
-        let cleanBody = finalQuestion.trim();
-        const typeMatch = cleanBody.match(/\[context_type:\s*([a-zA-Z_]+)\]/i);
-        if (typeMatch) {
-          contextType = typeMatch[1].toLowerCase();
-          cleanBody = cleanBody.replace(/\[context_type:\s*[a-zA-Z_]+\]/i, "").trim();
-        }
-        const titleMatch = cleanBody.match(/^\[([^\]]+)\]/);
-        if (titleMatch) {
-          contextTitle = titleMatch[1].trim();
-          cleanBody = cleanBody.replace(/^\[[^\]]+\]/, "").trim();
-        }
-
-        if (contextType === "words_pool" || cleanBody.includes("||")) {
-          contextType = "words_pool";
-          if (!titleMatch) {
-            contextTitle = "قائمة المفردات المستهدفة بالامتحان";
-          }
-          contextWords = cleanBody.split(/\|\||[,،]/).map((w: string) => w.trim()).filter(Boolean);
+        if (type === "sarf_transform") {
+          const cleanWord = finalQuestion.trim();
+          data.word = cleanWord;
+          contextText = cleanWord;
         } else {
-          contextText = cleanBody;
-          if (!titleMatch) {
-            contextTitle =
-              contextType === "hadith"
-                ? "متن الحديث الشريف"
-                : contextType === "ayah"
-                ? "الآية الكريمة"
-                : "سياق السؤال";
+          let cleanBody = finalQuestion.trim();
+          const typeMatch = cleanBody.match(/\[context_type:\s*([a-zA-Z_]+)\]/i);
+          if (typeMatch) {
+            contextType = typeMatch[1].toLowerCase();
+            cleanBody = cleanBody.replace(/\[context_type:\s*[a-zA-Z_]+\]/i, "").trim();
+          }
+          const titleMatch = cleanBody.match(/^\[([^\]]+)\]/);
+          if (titleMatch) {
+            contextTitle = titleMatch[1].trim();
+            cleanBody = cleanBody.replace(/^\[[^\]]+\]/, "").trim();
+          }
+
+          if (contextType === "words_pool" || cleanBody.includes("||")) {
+            contextType = "words_pool";
+            if (!titleMatch) {
+              contextTitle = "قائمة المفردات المستهدفة بالامتحان";
+            }
+            contextWords = cleanBody.split(/\|\||[,،]/).map((w: string) => w.trim()).filter(Boolean);
+          } else {
+            contextText = cleanBody;
+            if (!titleMatch) {
+              contextTitle =
+                contextType === "hadith"
+                  ? "متن الحديث الشريف"
+                  : contextType === "ayah"
+                  ? "الآية الكريمة"
+                  : "سياق السؤال";
+            }
           }
         }
 
@@ -897,6 +952,7 @@ export function parseToonText(
           return {
             label: label.replace(/[:：\s]+$/, ""),
             placeholder,
+            hint: placeholder,
             modelAnswer,
             acceptedKeywords: keywords.length > 0 ? keywords : [modelAnswer],
           };
@@ -1010,6 +1066,60 @@ function mapToonCardCore(
   subjectName?: SubjectName
 ): ExplanationCard | null {
   const normType = cardType.toLowerCase();
+
+  // 0. Sarf Rule & Transformation Card (القاعدة والتحويل الصرفي)
+  if (normType.includes("sarf") || normType.includes("صرف") || normType.includes("تحويل")) {
+    let rulingBadge = "";
+    let category = "";
+    if (rulingBadgeAndText.includes("|")) {
+      const [b, ...rest] = rulingBadgeAndText.split("|");
+      rulingBadge = b.trim();
+      category = rest.join(" ").trim();
+    } else {
+      rulingBadge = rulingBadgeAndText.trim();
+    }
+
+    const items: { word: string; origin: string; pattern: string; changeAndReason: string }[] = [];
+    if (proofsOrItems) {
+      splitListItems(proofsOrItems).forEach((rawIt) => {
+        const parts = rawIt.split(/=>|::/).map((p) => p.trim());
+        if (parts.length >= 4) {
+          items.push({
+            word: parts[0],
+            origin: parts[1],
+            pattern: parts[2],
+            changeAndReason: parts.slice(3).join(" — "),
+          });
+        } else if (parts.length === 3) {
+          items.push({
+            word: parts[0],
+            origin: parts[1],
+            pattern: "",
+            changeAndReason: parts[2],
+          });
+        } else if (parts.length === 2) {
+          items.push({
+            word: parts[0],
+            origin: "",
+            pattern: "",
+            changeAndReason: parts[1],
+          });
+        }
+      });
+    }
+
+    return {
+      type: "sarfRule",
+      content: mainTitle || "القاعدة والتحويل الصرفي",
+      extraData: {
+        title: mainTitle,
+        rule: defOrContent,
+        rulingBadge,
+        category,
+        items,
+      },
+    };
+  }
 
   // 1. Tawheed Ruling (تأصيل وحكم عقدي)
   if (normType.includes("ruling") || normType.includes("حكم") || normType.includes("تأصيل")) {

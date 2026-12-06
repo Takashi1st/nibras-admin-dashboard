@@ -66,6 +66,8 @@ export function parseDslToCards(rawExplanation: string): ExplanationCard[] {
 
     if (cleanBlock.includes("[TAWHEED_RULING]")) {
       card = parseTawheedRuling(cleanBlock);
+    } else if (cleanBlock.includes("[SARF_RULE]")) {
+      card = parseSarfRule(cleanBlock);
     } else if (cleanBlock.includes("[TAWHEED_DETAILS]")) {
       card = parseTawheedDetails(cleanBlock);
     } else if (cleanBlock.includes("[SURAH_INTRO]")) {
@@ -137,6 +139,26 @@ export function serializeCardsToDsl(cards: ExplanationCard[]): string {
           const nq = extra.naqliProof || "";
           const aq = extra.aqliProof || "";
           block = `[TAWHEED_RULING]\ntitle: ${t}\ndef_lang: ${defLang}\ndef_term: ${defTerm}\ndefinition: ${def}\nruling_title: ${rh}\nruling_badge: ${rb}\nruling_text: ${rt}\nnaqli: ${nq}\naqli: ${aq}\n[/TAWHEED_RULING]`;
+          break;
+        }
+
+        case "sarfRule": {
+          const t = extra.title || "";
+          const rule = extra.rule || "";
+          const ruling = extra.rulingBadge || "";
+          const cat = extra.category || "";
+          const items: { word: string; origin: string; pattern?: string; changeAndReason?: string }[] =
+            extra.items || [];
+          const itemsBlock = items
+            .filter((i) => i.word || i.origin || i.changeAndReason)
+            .map(
+              (i) =>
+                `item: ${i.word || ""} | origin: ${i.origin || ""} | pattern: ${i.pattern || ""} | change: ${i.changeAndReason || ""}`
+            )
+            .join("\n");
+          block = `[SARF_RULE]\ntitle: ${t}\ncategory: ${cat}\nruling: ${ruling}\nrule: ${rule}${
+            itemsBlock ? `\n${itemsBlock}` : ""
+          }\n[/SARF_RULE]`;
           break;
         }
 
@@ -419,6 +441,52 @@ function parseTawheedDetails(block: string): ExplanationCard {
   return {
     type: "tawheedDetails",
     content: extra.title || "شرح وتفاصيل السمعيات",
+    extraData: extra,
+  };
+}
+
+function parseSarfRule(block: string): ExplanationCard {
+  const extra: Record<string, any> = {
+    title: "",
+    rule: "",
+    rulingBadge: "",
+    category: "",
+    items: [],
+  };
+
+  const lines = groupLogicalLines(block);
+  for (const line of lines) {
+    const t = line.trim();
+    if (t.startsWith("title:")) extra.title = t.replace(/^title:\s*/, "");
+    else if (t.startsWith("rule:") || t.startsWith("explanation:") || t.startsWith("exp:"))
+      extra.rule = t.replace(/^(rule:|explanation:|exp:)\s*/, "");
+    else if (t.startsWith("ruling:") || t.startsWith("ruling_badge:") || t.startsWith("badge:"))
+      extra.rulingBadge = t.replace(/^(ruling:|ruling_badge:|badge:)\s*/, "");
+    else if (t.startsWith("category:")) extra.category = t.replace(/^category:\s*/, "");
+    else if (t.startsWith("item:")) {
+      let word = "";
+      let origin = "";
+      let pattern = "";
+      let changeAndReason = "";
+      const parts = t.split("|");
+      for (const p of parts) {
+        const pt = p.trim();
+        if (pt.startsWith("item:") || pt.startsWith("word:"))
+          word = pt.replace(/^(item:|word:)\s*/, "");
+        else if (pt.startsWith("origin:")) origin = pt.replace(/^origin:\s*/, "");
+        else if (pt.startsWith("pattern:")) pattern = pt.replace(/^pattern:\s*/, "");
+        else if (pt.startsWith("change:") || pt.startsWith("reason:") || pt.startsWith("desc:"))
+          changeAndReason = pt.replace(/^(change:|reason:|desc:)\s*/, "");
+      }
+      if (word || origin || changeAndReason) {
+        extra.items.push({ word, origin, pattern, changeAndReason });
+      }
+    }
+  }
+
+  return {
+    type: "sarfRule",
+    content: extra.title || "القاعدة والتحويل الصرفي",
     extraData: extra,
   };
 }
