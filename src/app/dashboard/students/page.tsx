@@ -39,6 +39,7 @@ export default function StudentsManagementPage() {
     "sharia",
     "arabic",
   ]);
+  const [selectedSemesters, setSelectedSemesters] = useState<number[]>([1]);
   const [durationDays, setDurationDays] = useState<number>(120);
   const [transferPhone, setTransferPhone] = useState("");
   const [adminNotes, setAdminNotes] = useState("");
@@ -84,6 +85,7 @@ export default function StudentsManagementPage() {
       await activateStudentSubscription(
         selectedStudent.uid,
         selectedPaths,
+        selectedSemesters,
         durationDays
       );
       setActionSuccess(
@@ -303,18 +305,29 @@ export default function StudentsManagementPage() {
                       <td className="py-3 px-4">
                         {st.premiumPaths && st.premiumPaths.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
-                            {st.premiumPaths.map((p) => (
-                              <span
-                                key={p}
-                                className="px-1.5 py-0.5 rounded bg-surface-high text-[10px] text-primary border border-white/5"
-                              >
-                                {p === "sharia"
-                                  ? "شرعي"
-                                  : p === "arabic"
-                                  ? "عربي"
-                                  : p}
-                              </span>
-                            ))}
+                            {st.premiumPaths.map((p) => {
+                              const sems =
+                                st.premiumPathSemesters?.[p] ?? [1, 2];
+                              const semLabel =
+                                sems.includes(1) && sems.includes(2)
+                                  ? "ترمين"
+                                  : sems.includes(1)
+                                  ? "ت١"
+                                  : "ت٢";
+                              return (
+                                <span
+                                  key={p}
+                                  className="px-1.5 py-0.5 rounded bg-surface-high text-[10px] text-primary border border-white/5"
+                                >
+                                  {p === "sharia"
+                                    ? "شرعي"
+                                    : p === "arabic"
+                                    ? "عربي"
+                                    : p}{" "}
+                                  ({semLabel})
+                                </span>
+                              );
+                            })}
                           </div>
                         ) : (
                           <span className="text-on-surface-muted text-[11px]">
@@ -439,6 +452,45 @@ export default function StudentsManagementPage() {
                   </div>
                 </div>
 
+                {/* Semester Choice */}
+                <div>
+                  <label className="block text-on-surface-muted mb-1.5 font-medium">
+                    الترم المصرح به:
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSemesters([1]);
+                        setDurationDays(120);
+                      }}
+                      className={`py-2 px-3 rounded-lg border text-xs font-semibold text-center transition-all cursor-pointer ${
+                        selectedSemesters.length === 1 &&
+                        selectedSemesters[0] === 1
+                          ? "bg-primary/15 border-primary text-primary"
+                          : "bg-surface-low border-white/5 text-on-surface-muted"
+                      }`}
+                    >
+                      الترم الأول فقط
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSemesters([1, 2]);
+                        setDurationDays(365);
+                      }}
+                      className={`py-2 px-3 rounded-lg border text-xs font-semibold text-center transition-all cursor-pointer ${
+                        selectedSemesters.includes(1) &&
+                        selectedSemesters.includes(2)
+                          ? "bg-secondary/15 border-secondary text-secondary"
+                          : "bg-surface-low border-white/5 text-on-surface-muted"
+                      }`}
+                    >
+                      الترمين معاً
+                    </button>
+                  </div>
+                </div>
+
                 {/* Duration */}
                 <div>
                   <label className="block text-on-surface-muted mb-1.5 font-medium">
@@ -448,7 +500,7 @@ export default function StudentsManagementPage() {
                     {[
                       { label: "شهر (30 يوم)", days: 30 },
                       { label: "ترم (120 يوم)", days: 120 },
-                      { label: "سنة (365 يوم)", days: 365 },
+                      { label: "ترمين / سنة (365 يوم)", days: 365 },
                     ].map((d) => (
                       <button
                         key={d.days}

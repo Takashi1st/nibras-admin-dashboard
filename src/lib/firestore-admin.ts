@@ -510,6 +510,7 @@ export async function getStudentsList(): Promise<StudentUser[]> {
         selectedPath: data.selectedPath || "none",
         isPremium: data.isPremium || false,
         premiumPaths: data.premiumPaths || [],
+        premiumPathSemesters: data.premiumPathSemesters || undefined,
         avatarId: data.avatarId || "student_azhar",
         mistakeQuestionIds: data.mistakeQuestionIds || [],
         completedLessonIds: data.completedLessonIds || [],
@@ -531,17 +532,26 @@ export async function getStudentsList(): Promise<StudentUser[]> {
 export async function activateStudentSubscription(
   uid: string,
   paths: ("sharia" | "arabic")[],
+  semesters: number[] = [1, 2],
   durationDays: number = 120
 ): Promise<void> {
   const userRef = doc(db, "users", uid);
   const expires = new Date();
   expires.setDate(expires.getDate() + durationDays);
 
-  const isFull = paths.includes("sharia") && paths.includes("arabic");
+  const normalizedSemesters = Array.from(new Set(semesters))
+    .filter((s) => s === 1 || s === 2)
+    .sort();
+
+  const premiumPathSemesters: Record<string, number[]> = {};
+  for (const p of paths) {
+    premiumPathSemesters[p] = normalizedSemesters.length > 0 ? normalizedSemesters : [1];
+  }
 
   await updateDoc(userRef, {
-    isPremium: true,
+    isPremium: paths.length > 0,
     premiumPaths: paths,
+    premiumPathSemesters,
     subscriptionExpiresAt: expires.toISOString(),
     subscriptionUpdatedAt: serverTimestamp(),
   });
@@ -552,6 +562,7 @@ export async function deactivateStudentSubscription(uid: string): Promise<void> 
   await updateDoc(userRef, {
     isPremium: false,
     premiumPaths: [],
+    premiumPathSemesters: {},
     subscriptionExpiresAt: null,
   });
 }
@@ -582,12 +593,23 @@ export async function getSubscriptionSettings(): Promise<PlatformSubscriptionSet
     const d = snap.data();
     return {
       whatsappNumber: d.whatsappNumber || "",
-      monthlyPrice: Number(d.monthlyPrice ?? 0),
-      yearlyPrice: Number(d.yearlyPrice ?? 0),
       currency: d.currency || "ج.م",
-      monthlyLabel: d.monthlyLabel || "اشتراك شهري",
-      yearlyLabel: d.yearlyLabel || "اشتراك سنوي",
-      yearlyTag: d.yearlyTag || "الأوفر",
+      shariaTerm1Price: Number(d.shariaTerm1Price ?? 150),
+      shariaTerm1Label: d.shariaTerm1Label || "الترم الأول فقط",
+      shariaBothTermsPrice: Number(d.shariaBothTermsPrice ?? 240),
+      shariaBothTermsLabel: d.shariaBothTermsLabel || "الترمين معاً",
+      shariaBothTermsTag: d.shariaBothTermsTag ?? "خصم ٢٠٪",
+      arabicTerm1Price: Number(d.arabicTerm1Price ?? 150),
+      arabicTerm1Label: d.arabicTerm1Label || "الترم الأول فقط",
+      arabicBothTermsPrice: Number(d.arabicBothTermsPrice ?? 240),
+      arabicBothTermsLabel: d.arabicBothTermsLabel || "الترمين معاً",
+      arabicBothTermsTag: d.arabicBothTermsTag ?? "خصم ٢٠٪",
+      allTerm1Price: Number(d.allTerm1Price ?? 250),
+      allTerm1Label: d.allTerm1Label || "الترم الأول فقط",
+      allTerm1Tag: d.allTerm1Tag ?? "وفر ٥٠ ج.م",
+      allBothTermsPrice: Number(d.allBothTermsPrice ?? 400),
+      allBothTermsLabel: d.allBothTermsLabel || "الترمين معاً",
+      allBothTermsTag: d.allBothTermsTag ?? "الأوفر ٣٣٪",
       welcomeMessage:
         d.welcomeMessage ||
         "السلام عليكم ورحمة الله وبركاته، أود الاشتراك وتفعيل باقة تطبيق الأظهر لطالب الأزهر 🌟",
@@ -612,12 +634,23 @@ export async function saveSubscriptionSettings(
     ref,
     {
       whatsappNumber: settings.whatsappNumber.trim(),
-      monthlyPrice: Number(settings.monthlyPrice),
-      yearlyPrice: Number(settings.yearlyPrice),
       currency: settings.currency.trim() || "ج.م",
-      monthlyLabel: settings.monthlyLabel.trim() || "اشتراك شهري",
-      yearlyLabel: settings.yearlyLabel.trim() || "اشتراك سنوي",
-      yearlyTag: settings.yearlyTag.trim(),
+      shariaTerm1Price: Number(settings.shariaTerm1Price),
+      shariaTerm1Label: settings.shariaTerm1Label.trim() || "الترم الأول فقط",
+      shariaBothTermsPrice: Number(settings.shariaBothTermsPrice),
+      shariaBothTermsLabel: settings.shariaBothTermsLabel.trim() || "الترمين معاً",
+      shariaBothTermsTag: settings.shariaBothTermsTag.trim(),
+      arabicTerm1Price: Number(settings.arabicTerm1Price),
+      arabicTerm1Label: settings.arabicTerm1Label.trim() || "الترم الأول فقط",
+      arabicBothTermsPrice: Number(settings.arabicBothTermsPrice),
+      arabicBothTermsLabel: settings.arabicBothTermsLabel.trim() || "الترمين معاً",
+      arabicBothTermsTag: settings.arabicBothTermsTag.trim(),
+      allTerm1Price: Number(settings.allTerm1Price),
+      allTerm1Label: settings.allTerm1Label.trim() || "الترم الأول فقط",
+      allTerm1Tag: settings.allTerm1Tag.trim(),
+      allBothTermsPrice: Number(settings.allBothTermsPrice),
+      allBothTermsLabel: settings.allBothTermsLabel.trim() || "الترمين معاً",
+      allBothTermsTag: settings.allBothTermsTag.trim(),
       welcomeMessage: settings.welcomeMessage.trim(),
       paymentMethods: settings.paymentMethods,
       isActive: settings.isActive,

@@ -15,6 +15,7 @@ export interface StudentUser {
   selectedPath: LearningPathType;
   isPremium: boolean;
   premiumPaths: string[];
+  premiumPathSemesters?: Record<string, number[]>;
   avatarId?: string;
   mistakeQuestionIds?: string[];
   completedLessonIds?: string[];
@@ -80,7 +81,8 @@ export type ExplanationCardType =
   | "hadithExplanation"
   | "surahIntro"
   | "tawheedDetails"
-  | "tawheedRuling";
+  | "tawheedRuling"
+  | "sarfRule";
 
 export interface ExplanationCard {
   type: ExplanationCardType;
@@ -99,7 +101,8 @@ export type QuestionType =
   | "scenario"
   | "word_meaning"
   | "short_answer"
-  | "multi_text_field";
+  | "multi_text_field"
+  | "sarf_transform";
 
 export interface QuizQuestion {
   id: string;
@@ -132,12 +135,32 @@ export interface SubscriptionRequest {
 
 export interface PlatformSubscriptionSettings {
   whatsappNumber: string;
-  monthlyPrice: number;
-  yearlyPrice: number;
   currency: string;
-  monthlyLabel: string;
-  yearlyLabel: string;
-  yearlyTag: string;
+  // Sharia Track
+  shariaTerm1Price: number;
+  shariaTerm1Label: string;
+  shariaBothTermsPrice: number;
+  shariaBothTermsLabel: string;
+  shariaBothTermsTag: string;
+  // Arabic Track
+  arabicTerm1Price: number;
+  arabicTerm1Label: string;
+  arabicBothTermsPrice: number;
+  arabicBothTermsLabel: string;
+  arabicBothTermsTag: string;
+  // All Subjects Track (Sharia + Arabic)
+  allTerm1Price: number;
+  allTerm1Label: string;
+  allTerm1Tag: string;
+  allBothTermsPrice: number;
+  allBothTermsLabel: string;
+  allBothTermsTag: string;
+  // Legacy optional fields for smooth transition
+  monthlyPrice?: number;
+  yearlyPrice?: number;
+  monthlyLabel?: string;
+  yearlyLabel?: string;
+  yearlyTag?: string;
   welcomeMessage: string;
   paymentMethods: string[];
   isActive: boolean;
