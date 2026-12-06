@@ -134,6 +134,12 @@ const CARD_META: Record<
     color: "text-amber-400 bg-amber-500/10 border-amber-500/30",
     badge: "صرف",
   },
+  literaryText: {
+    title: "بطاقة النص الأدبي (شعر ونثر)",
+    icon: Scroll,
+    color: "text-amber-300 bg-amber-500/10 border-amber-500/30",
+    badge: "أدب ونصوص",
+  },
 };
 
 export function CardEditorItem({
@@ -464,6 +470,270 @@ export function CardEditorItem({
                         حذف
                       </button>
                     </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 0b. Literary Text */}
+          {card.type === "literaryText" && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-outline mb-1">عنوان المقطع</label>
+                  <input
+                    type="text"
+                    value={extra.title || ""}
+                    onChange={(e) => updateExtra("title", e.target.value)}
+                    placeholder="مثال: طيف سميرة — (أ) وصف الطيف"
+                    className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-outline mb-1">الشاعر / الكاتب</label>
+                  <input
+                    type="text"
+                    value={extra.author || ""}
+                    onChange={(e) => updateExtra("author", e.target.value)}
+                    placeholder="مثال: محمود سامي البارودي"
+                    className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-outline mb-1">التصنيف / المدرسة</label>
+                  <input
+                    type="text"
+                    value={extra.category || ""}
+                    onChange={(e) => updateExtra("category", e.target.value)}
+                    placeholder="مثال: النصوص الشعرية • الإحياء والبعث"
+                    className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-outline mb-1">نمط النص</label>
+                  <select
+                    value={extra.mode || "poetry"}
+                    onChange={(e) => updateExtra("mode", e.target.value)}
+                    className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
+                  >
+                    <option value="poetry">شعر عمودي (شطرين)</option>
+                    <option value="theater">شعر مسرحي (حواري)</option>
+                    <option value="prose">نثر (خطبة / مقال)</option>
+                  </select>
+                </div>
+              </div>
+
+              {extra.mode === "prose" ? (
+                <div>
+                  <label className="block text-[11px] font-semibold text-outline mb-1">نص الفقرة النثرية</label>
+                  <textarea
+                    rows={4}
+                    value={extra.proseText || ""}
+                    onChange={(e) => updateExtra("proseText", e.target.value)}
+                    placeholder="اكتب الفقرة النثرية مضبوطة بالشكل..."
+                    className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
+                  />
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-semibold text-outline">الأبيات الشعرية (صدر وعجز)</label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateExtra("verses", [
+                          ...(extra.verses || []),
+                          { speaker: "", sadr: "", ajuz: "" },
+                        ])
+                      }
+                      className="text-[11px] font-bold text-primary hover:underline"
+                    >
+                      + إضافة بيت
+                    </button>
+                  </div>
+                  {(extra.verses || []).map((v: any, idx: number) => (
+                    <div key={idx} className="grid grid-cols-1 md:grid-cols-[1fr_2fr_2fr_auto] gap-2 p-2 rounded-xl bg-surface-lowest border border-outline-variant/20">
+                      <input
+                        type="text"
+                        value={v.speaker || ""}
+                        onChange={(e) => {
+                          const next = [...(extra.verses || [])];
+                          next[idx] = { ...next[idx], speaker: e.target.value };
+                          updateExtra("verses", next);
+                        }}
+                        placeholder="المتحدث (اختياري للمسرحية)"
+                        className="text-xs p-2 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface"
+                      />
+                      <input
+                        type="text"
+                        value={v.sadr || ""}
+                        onChange={(e) => {
+                          const next = [...(extra.verses || [])];
+                          next[idx] = { ...next[idx], sadr: e.target.value };
+                          updateExtra("verses", next);
+                        }}
+                        placeholder="الشطر الأول (الصدر)"
+                        className="text-xs p-2 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface"
+                      />
+                      <input
+                        type="text"
+                        value={v.ajuz || ""}
+                        onChange={(e) => {
+                          const next = [...(extra.verses || [])];
+                          next[idx] = { ...next[idx], ajuz: e.target.value };
+                          updateExtra("verses", next);
+                        }}
+                        placeholder="الشطر الثاني (العجز)"
+                        className="text-xs p-2 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateExtra(
+                            "verses",
+                            (extra.verses || []).filter((_: any, i: number) => i !== idx)
+                          )
+                        }
+                        className="text-[11px] text-rose-400 px-2 py-1 rounded hover:bg-rose-500/10"
+                      >
+                        حذف
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-semibold text-outline mb-1">المعنى العام (الشرح)</label>
+                <textarea
+                  rows={2}
+                  value={extra.generalMeaning || ""}
+                  onChange={(e) => updateExtra("generalMeaning", e.target.value)}
+                  placeholder="اشرح الأبيات أو الفقرة بأسلوب أدبي..."
+                  className="w-full text-xs p-2.5 rounded-xl bg-surface-lowest border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-semibold text-outline">معاني المفردات</label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateExtra("vocabItems", [
+                        ...(extra.vocabItems || []),
+                        { word: "", meaning: "" },
+                      ])
+                    }
+                    className="text-[11px] font-bold text-primary hover:underline"
+                  >
+                    + إضافة مفردة
+                  </button>
+                </div>
+                {(extra.vocabItems || []).map((v: any, idx: number) => (
+                  <div key={idx} className="flex gap-2 p-2 rounded-xl bg-surface-lowest border border-outline-variant/20">
+                    <input
+                      type="text"
+                      value={v.word || ""}
+                      onChange={(e) => {
+                        const next = [...(extra.vocabItems || [])];
+                        next[idx] = { ...next[idx], word: e.target.value };
+                        updateExtra("vocabItems", next);
+                      }}
+                      placeholder="الكلمة"
+                      className="w-1/3 text-xs p-2 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface"
+                    />
+                    <input
+                      type="text"
+                      value={v.meaning || ""}
+                      onChange={(e) => {
+                        const next = [...(extra.vocabItems || [])];
+                        next[idx] = { ...next[idx], meaning: e.target.value };
+                        updateExtra("vocabItems", next);
+                      }}
+                      placeholder="المعنى"
+                      className="flex-1 text-xs p-2 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateExtra(
+                          "vocabItems",
+                          (extra.vocabItems || []).filter((_: any, i: number) => i !== idx)
+                        )
+                      }
+                      className="text-[11px] text-rose-400 px-2 py-1 rounded hover:bg-rose-500/10"
+                    >
+                      حذف
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-semibold text-outline">مواطن الجمال</label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateExtra("beautyItems", [
+                        ...(extra.beautyItems || []),
+                        { phrase: "", type: "", secret: "" },
+                      ])
+                    }
+                    className="text-[11px] font-bold text-primary hover:underline"
+                  >
+                    + إضافة موطن جمال
+                  </button>
+                </div>
+                {(extra.beautyItems || []).map((b: any, idx: number) => (
+                  <div key={idx} className="grid grid-cols-1 md:grid-cols-[2fr_1fr_2fr_auto] gap-2 p-2 rounded-xl bg-surface-lowest border border-outline-variant/20">
+                    <input
+                      type="text"
+                      value={b.phrase || ""}
+                      onChange={(e) => {
+                        const next = [...(extra.beautyItems || [])];
+                        next[idx] = { ...next[idx], phrase: e.target.value };
+                        updateExtra("beautyItems", next);
+                      }}
+                      placeholder="التعبير"
+                      className="text-xs p-2 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface"
+                    />
+                    <input
+                      type="text"
+                      value={b.type || ""}
+                      onChange={(e) => {
+                        const next = [...(extra.beautyItems || [])];
+                        next[idx] = { ...next[idx], type: e.target.value };
+                        updateExtra("beautyItems", next);
+                      }}
+                      placeholder="النوع (استعارة/كناية...)"
+                      className="text-xs p-2 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface"
+                    />
+                    <input
+                      type="text"
+                      value={b.secret || ""}
+                      onChange={(e) => {
+                        const next = [...(extra.beautyItems || [])];
+                        next[idx] = { ...next[idx], secret: e.target.value };
+                        updateExtra("beautyItems", next);
+                      }}
+                      placeholder="سر الجمال"
+                      className="text-xs p-2 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateExtra(
+                          "beautyItems",
+                          (extra.beautyItems || []).filter((_: any, i: number) => i !== idx)
+                        )
+                      }
+                      className="text-[11px] text-rose-400 px-2 py-1 rounded hover:bg-rose-500/10"
+                    >
+                      حذف
+                    </button>
                   </div>
                 ))}
               </div>

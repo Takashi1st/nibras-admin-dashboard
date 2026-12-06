@@ -82,7 +82,8 @@ export type ExplanationCardType =
   | "surahIntro"
   | "tawheedDetails"
   | "tawheedRuling"
-  | "sarfRule";
+  | "sarfRule"
+  | "literaryText";
 
 export interface ExplanationCard {
   type: ExplanationCardType;

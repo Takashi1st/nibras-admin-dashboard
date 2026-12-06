@@ -399,9 +399,41 @@ questions[M]{lesson_title,type,difficulty,instruction,question_text,options,answ
   "مواضع إبدال أحرف العلة همزة",sarf_transform,medium,"حلّل الكلمة التالية صرفياً ببيان أصلها ووزنها والتغيير الحاصل فيها:","أُولَى","الأصل => اكتب أصل الكلمة... => وولى | ووولى => وُوْلَى || الوزن => اكتب الوزن الصرفي... => فعلى => فُعْلَى || التغيير والسبب => اشرح التغيير وسببه... => ابدلت | همزة | وجوبا | ساكنة => أُبدلت الواو الأولى همزة وجوباً؛ لأن الثانية ساكنة أصلية","الأصل: وُوْلَى | الوزن: فُعْلَى | التغيير: أبدلت الواو الأولى همزة وجوباً","تُقلب الواو الأولى همزة وجوباً إذا اجتمعت واوان في صدر الكلمة وكانت الثانية ساكنة أصلية."`;
 }
 
+function generateAdabToonPrompt(unitTitle: string): string {
+  return `أنت خبير مناهج أزهرية ومساعد متخصص في استخراج وتفريغ دروس مادة (الأدب والنصوص) لمنصة "نبراس الأزهر" بصيغة TOON.
+اقرأ صفحات الدرس المرفقة من كتاب الأزهر داخل (${unitTitle}) واستخرجها كاملةً بدقة وأمانة علمية تامة.
+
+=====================================================================
+أولاً: البطاقات المعتمدة لشرح دروس الأدب والنصوص (cards)
+=====================================================================
+1) literaryText (البطاقة المخصصة لمقاطع النصوص الشعرية والمسرحية والنثرية):
+- main_title: عنوان المقطع (مثال: "طيف سميرة — (أ) وصف الطيف").
+- content_or_items:
+  * للشعر العمودي: الأبيات مفصولة بـ || بصيغة: الصدر => العجز
+  * للشعر المسرحي: المتحدث :: الصدر => العجز
+  * للنثر (خطبة/مقال): نص الفقرة النثرية كاملاً مضبوطاً بالشكل.
+- takhrij_or_subheader: الشاعر/الكاتب | التصنيف | النمط (poetry أو theater أو prose)
+  مثال: "محمود سامي البارودي | النصوص الشعرية • الإحياء والبعث | poetry"
+- narrator_or_extra: المعنى العام (الشرح) متبوعاً بالمفردات ومواطن الجمال مفصولة بـ || بصيغة:
+  المعنى العام للمقطع || مفردة: الكلمة => المعنى || جمال: التعبير => اللون البلاغي => سر الجمال
+- extra_margin: (اختياري) حاشية أو فائدة نقدية بصيغة: "عنوان :: المحتوى".
+
+2) standard / flipCard: للتعريف بالشاعر أو الكاتب ومناسبة النص، وأحداث تاريخ الأدب ورواده.
+3) comparison: للموازنات الأدبية (مدارس الشعر، الرابطة القلمية vs العصبة الأندلسية، الرواية vs القصة القصيرة، عاطفة شوقي vs البوصيري).
+4) debate: للآراء النقدية والمآخذ (مآخذ الديوان على المحافظين، هل شوقي مقلد أم مجدد، مآخذ النقاد على المسرحية).
+5) guessReveal / microQuiz: لأسئلة الفهم السريعة والتدريبات.
+
+=====================================================================
+نموذج TOON تطبيقي لمادة الأدب والنصوص:
+=====================================================================
+cards[N]{lesson_title,card_type,main_title,content_or_items,takhrij_or_subheader,narrator_or_extra,extra_margin}:
+  "طيف سميرة",literaryText,"طيف سميرة — (أ) وصف الطيف","تَأَوَّبَ طَيْفٌ مِنْ سَمِيرَةَ زَائِرُ => وَمَا الطَّيْفُ إِلَّا مَا تُرِيهِ الْخَوَاطِرُ || طَوَى سُدْفَةَ الظَّلْمَاءِ وَاللَّيْلُ ضَارِبٌ => بِأَرْوَاقِهِ وَالنَّجْمُ بِالْأُفُقِ حَائِرُ","محمود سامي البارودي | الإحياء والبعث | poetry","يزور خيال ابنة الشاعر طيفاً ليلاً لكثرة انشغاله بها، قاطعاً ظلمات الليل والبحر الهائج. || مفردة: تَأَوَّبَ => أتى ليلاً || مفردة: السُّدْفَة => حجاب الظلام || جمال: تَأَوَّبَ طَيْفٌ => استعارة مكنية => تفيد التشخيص || جمال: وَالنَّجْمُ بِالْأُفُقِ حَائِرُ => كناية => عن شدة الظلام",""`;
+}
+
 const SUBJECT_TOON_PROMPTS: Partial<Record<SubjectName, (unitTitle: string) => string>> = {
   حديث: (unitTitle: string) => generateHadithToonPrompt(unitTitle),
   صرف: (unitTitle: string) => generateSarfToonPrompt(unitTitle),
+  أدب: (unitTitle: string) => generateAdabToonPrompt(unitTitle),
 };
 
 export function generateToonPromptTemplate(
@@ -1066,6 +1098,92 @@ function mapToonCardCore(
   subjectName?: SubjectName
 ): ExplanationCard | null {
   const normType = cardType.toLowerCase();
+
+  // 0b. Literary Text Card (النص الأدبي: شعر ونثر)
+  if (
+    normType.includes("literary") ||
+    normType.includes("أدب") ||
+    normType.includes("نص")
+  ) {
+    let author = "";
+    let category = "";
+    let mode = "poetry";
+    if (rulingBadgeAndText) {
+      const metaParts = rulingBadgeAndText.split("|").map((p: string) => p.trim());
+      author = metaParts[0] || "";
+      category = metaParts[1] || "";
+      const rawMode = (metaParts[2] || "").toLowerCase();
+      if (rawMode === "prose" || rawMode === "theater" || rawMode === "poetry") {
+        mode = rawMode;
+      }
+    }
+
+    const verses: { speaker: string; sadr: string; ajuz: string }[] = [];
+    let proseText = "";
+    if (mode === "prose") {
+      proseText = defOrContent;
+    } else if (defOrContent) {
+      const verseBlocks = defOrContent.split("||").map((v: string) => v.trim()).filter(Boolean);
+      verseBlocks.forEach((vb: string) => {
+        let speaker = "";
+        let verseBody = vb;
+        if (vb.includes("::")) {
+          const sp = vb.split("::");
+          speaker = sp[0].trim();
+          verseBody = sp.slice(1).join("::").trim();
+        }
+        const halves = verseBody.split("=>").map((h: string) => h.trim());
+        verses.push({
+          speaker,
+          sadr: halves[0] || "",
+          ajuz: halves[1] || "",
+        });
+      });
+    }
+
+    let generalMeaning = "";
+    const vocabItems: { word: string; meaning: string }[] = [];
+    const beautyItems: { phrase: string; type: string; secret: string }[] = [];
+    if (proofsOrItems) {
+      const entries = proofsOrItems.split("||").map((e: string) => e.trim()).filter(Boolean);
+      entries.forEach((entry: string) => {
+        if (entry.startsWith("مفردة:") || entry.startsWith("vocab:")) {
+          const body = entry.replace(/^(مفردة:|vocab:)\s*/, "");
+          const parts = body.split("=>").map((p: string) => p.trim());
+          if (parts[0]) vocabItems.push({ word: parts[0], meaning: parts[1] || "" });
+        } else if (entry.startsWith("جمال:") || entry.startsWith("beauty:")) {
+          const body = entry.replace(/^(جمال:|beauty:)\s*/, "");
+          const parts = body.split("=>").map((p: string) => p.trim());
+          if (parts[0]) {
+            beautyItems.push({
+              phrase: parts[0],
+              type: parts[1] || "",
+              secret: parts[2] || "",
+            });
+          }
+        } else {
+          const clean = entry.replace(/^(شرح:|meaning:)\s*/, "");
+          generalMeaning = generalMeaning ? `${generalMeaning}\n${clean}` : clean;
+        }
+      });
+    }
+
+    return {
+      type: "literaryText",
+      content: mainTitle || "النص الأدبي",
+      extraData: {
+        title: mainTitle,
+        author,
+        category,
+        mode,
+        proseText,
+        verses,
+        generalMeaning,
+        vocabItems,
+        beautyItems,
+      },
+    };
+  }
 
   // 0. Sarf Rule & Transformation Card (القاعدة والتحويل الصرفي)
   if (normType.includes("sarf") || normType.includes("صرف") || normType.includes("تحويل")) {

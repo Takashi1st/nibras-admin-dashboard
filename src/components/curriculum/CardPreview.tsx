@@ -110,6 +110,79 @@ export function CardPreview({ cards, lessonTitle }: Props) {
               </div>
             )}
 
+            {/* 0b. Literary Text Card Preview */}
+            {card.type === "literaryText" && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    {extra.category && (
+                      <div className="text-[10px] font-bold text-amber-400">{extra.category}</div>
+                    )}
+                    <div className="text-xs font-bold text-on-surface">
+                      {extra.title || "النص الأدبي"}
+                    </div>
+                  </div>
+                  {extra.author && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">
+                      {extra.author}
+                    </span>
+                  )}
+                </div>
+
+                {extra.mode === "prose" || !(extra.verses && extra.verses.length > 0) ? (
+                  extra.proseText && (
+                    <p className="text-xs leading-loose text-on-surface bg-surface-low/80 p-3 rounded-xl border border-outline-variant/20 text-justify">
+                      {extra.proseText}
+                    </p>
+                  )
+                ) : (
+                  <div className="space-y-1.5 bg-surface-low/80 p-3 rounded-xl border border-outline-variant/20">
+                    {extra.verses.map((v: any, idx: number) => (
+                      <div key={idx} className="space-y-0.5">
+                        {v.speaker && (
+                          <div className="text-[10px] font-bold text-amber-400">{v.speaker}</div>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-1 items-center text-center text-xs font-semibold text-on-surface">
+                          <span>{v.sadr}</span>
+                          {v.ajuz && <span className="text-amber-400 hidden sm:inline">۞</span>}
+                          {v.ajuz && <span>{v.ajuz}</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {extra.beautyItems && extra.beautyItems.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-bold text-amber-400">مواطن الجمال ({extra.beautyItems.length})</div>
+                    {extra.beautyItems.slice(0, 2).map((b: any, idx: number) => (
+                      <div key={idx} className="p-2 rounded-lg bg-surface-low/60 border border-outline-variant/20 text-[11px]">
+                        <span className="font-bold text-amber-300">«{b.phrase}»</span>{" "}
+                        {b.type && <span className="text-outline">({b.type})</span>}
+                        {b.secret && <p className="text-on-surface-muted mt-0.5">{b.secret}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {extra.vocabItems && extra.vocabItems.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {extra.vocabItems.map((v: any, idx: number) => (
+                      <span key={idx} className="text-[10px] px-2 py-0.5 rounded-lg bg-surface-low border border-outline-variant/20 text-on-surface">
+                        <strong className="text-amber-300">{v.word}:</strong> {v.meaning}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {extra.generalMeaning && (
+                  <p className="text-[11px] text-on-surface-muted leading-relaxed">
+                    <strong className="text-on-surface">المعنى العام:</strong> {extra.generalMeaning}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* 1. Tawheed Ruling Card Preview */}
             {card.type === "tawheedRuling" && (
               <div className="space-y-3">

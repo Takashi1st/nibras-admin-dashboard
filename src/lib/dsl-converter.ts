@@ -1,7 +1,7 @@
 import { ExplanationCard, ExplanationCardType } from "@/types";
 
 const DSL_KEY_PATTERN =
-  /^(title|takhrij|text|hadith|narrator|narrator_bio|extra_character|character|word|front|meaning|back|context|pron|root|type|linguistic|ling|point|item|q|exp|a|explanation|surah|surah_name|verses_count|count|reason|revelation_reason|summary|revelation_order|order|ayah_no|ayah|verse|ayah_text|exegesis|tafsir|def_lang|defLang|def_term|defTerm|definition|def|ruling_title|ruling_badge|badge|ruling_text|ruling|naqli|naqli_proof|aqli|aqli_proof|items_header|itemsHeader|side1_title|side1_text|side2_title|side2_text|verdict|col1_title|col1_text|col2_title|col2_text|mode|question|is_true|opt_correct|opt_wrong|guidance):/;
+  /^(title|takhrij|text|hadith|narrator|narrator_bio|extra_character|character|word|front|meaning|back|context|pron|root|type|linguistic|ling|point|item|q|exp|a|explanation|surah|surah_name|verses_count|count|reason|revelation_reason|summary|revelation_order|order|ayah_no|ayah|verse|ayah_text|exegesis|tafsir|def_lang|defLang|def_term|defTerm|definition|def|ruling_title|ruling_badge|badge|ruling_text|ruling|naqli|naqli_proof|aqli|aqli_proof|items_header|itemsHeader|side1_title|side1_text|side2_title|side2_text|verdict|col1_title|col1_text|col2_title|col2_text|mode|question|is_true|opt_correct|opt_wrong|guidance|rule|category|author|speaker|vocab|beauty):/;
 
 /**
  * Merges Shift+Enter continuation lines into the preceding DSL field
@@ -68,6 +68,8 @@ export function parseDslToCards(rawExplanation: string): ExplanationCard[] {
       card = parseTawheedRuling(cleanBlock);
     } else if (cleanBlock.includes("[SARF_RULE]")) {
       card = parseSarfRule(cleanBlock);
+    } else if (cleanBlock.includes("[LITERARY_TEXT]")) {
+      card = parseLiteraryText(cleanBlock);
     } else if (cleanBlock.includes("[TAWHEED_DETAILS]")) {
       card = parseTawheedDetails(cleanBlock);
     } else if (cleanBlock.includes("[SURAH_INTRO]")) {
@@ -159,6 +161,50 @@ export function serializeCardsToDsl(cards: ExplanationCard[]): string {
           block = `[SARF_RULE]\ntitle: ${t}\ncategory: ${cat}\nruling: ${ruling}\nrule: ${rule}${
             itemsBlock ? `\n${itemsBlock}` : ""
           }\n[/SARF_RULE]`;
+          break;
+        }
+
+        case "literaryText": {
+          const t = extra.title || "";
+          const author = extra.author || "";
+          const cat = extra.category || "";
+          const mode = extra.mode || "poetry";
+          const proseText = extra.proseText || "";
+          const generalMeaning = extra.generalMeaning || "";
+          const verses: { sadr: string; ajuz?: string; speaker?: string }[] = extra.verses || [];
+          const vocabItems: { word: string; meaning: string }[] = extra.vocabItems || [];
+          const beautyItems: { phrase: string; type?: string; secret?: string }[] =
+            extra.beautyItems || [];
+
+          const versesBlock = verses
+            .filter((v) => v.sadr)
+            .map((v) =>
+              v.speaker
+                ? `verse: ${v.speaker} | ${v.sadr} | ${v.ajuz || ""}`
+                : `verse: ${v.sadr} | ${v.ajuz || ""}`
+            )
+            .join("\n");
+          const vocabBlock = vocabItems
+            .filter((v) => v.word)
+            .map((v) => `vocab: ${v.word} | ${v.meaning || ""}`)
+            .join("\n");
+          const beautyBlock = beautyItems
+            .filter((b) => b.phrase)
+            .map((b) => `beauty: ${b.phrase} | ${b.type || ""} | ${b.secret || ""}`)
+            .join("\n");
+
+          const parts = [
+            `title: ${t}`,
+            `author: ${author}`,
+            `category: ${cat}`,
+            `mode: ${mode}`,
+            ...(proseText ? [`text: ${proseText}`] : []),
+            ...(versesBlock ? [versesBlock] : []),
+            ...(generalMeaning ? [`meaning: ${generalMeaning}`] : []),
+            ...(vocabBlock ? [vocabBlock] : []),
+            ...(beautyBlock ? [beautyBlock] : []),
+          ];
+          block = `[LITERARY_TEXT]\n${parts.join("\n")}\n[/LITERARY_TEXT]`;
           break;
         }
 
@@ -487,6 +533,66 @@ function parseSarfRule(block: string): ExplanationCard {
   return {
     type: "sarfRule",
     content: extra.title || "القاعدة والتحويل الصرفي",
+    extraData: extra,
+  };
+}
+
+function parseLiteraryText(block: string): ExplanationCard {
+  const extra: Record<string, any> = {
+    title: "",
+    author: "",
+    category: "",
+    mode: "poetry",
+    proseText: "",
+    verses: [],
+    generalMeaning: "",
+    vocabItems: [],
+    beautyItems: [],
+  };
+  let currentSpeaker = "";
+
+  const lines = groupLogicalLines(block);
+  for (const line of lines) {
+    const t = line.trim();
+    if (t.startsWith("title:")) extra.title = t.replace(/^title:\s*/, "");
+    else if (t.startsWith("author:")) extra.author = t.replace(/^author:\s*/, "");
+    else if (t.startsWith("category:")) extra.category = t.replace(/^category:\s*/, "");
+    else if (t.startsWith("mode:")) extra.mode = t.replace(/^mode:\s*/, "").toLowerCase();
+    else if (t.startsWith("speaker:")) currentSpeaker = t.replace(/^speaker:\s*/, "");
+    else if (t.startsWith("text:")) {
+      const chunk = t.replace(/^text:\s*/, "");
+      extra.proseText = extra.proseText ? `${extra.proseText}\n${chunk}` : chunk;
+    } else if (t.startsWith("meaning:") || t.startsWith("explanation:")) {
+      extra.generalMeaning = t.replace(/^(meaning:|explanation:)\s*/, "");
+    } else if (t.startsWith("verse:")) {
+      const parts = t.replace(/^verse:\s*/, "").split("|").map((p) => p.trim());
+      if (parts.length >= 3) {
+        extra.verses.push({ speaker: parts[0], sadr: parts[1], ajuz: parts[2] });
+      } else if (parts.length === 2) {
+        extra.verses.push({ speaker: currentSpeaker, sadr: parts[0], ajuz: parts[1] });
+      } else if (parts[0]) {
+        extra.verses.push({ speaker: currentSpeaker, sadr: parts[0], ajuz: "" });
+      }
+    } else if (t.startsWith("vocab:")) {
+      const parts = t.replace(/^vocab:\s*/, "").split("|").map((p) => p.trim());
+      if (parts[0]) {
+        extra.vocabItems.push({ word: parts[0], meaning: parts[1] || "" });
+      }
+    } else if (t.startsWith("beauty:")) {
+      const parts = t.replace(/^beauty:\s*/, "").split("|").map((p) => p.trim());
+      if (parts[0]) {
+        extra.beautyItems.push({
+          phrase: parts[0],
+          type: parts[1] || "",
+          secret: parts[2] || "",
+        });
+      }
+    }
+  }
+
+  return {
+    type: "literaryText",
+    content: extra.title || "النص الأدبي",
     extraData: extra,
   };
 }

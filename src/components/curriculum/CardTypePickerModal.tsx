@@ -159,6 +159,14 @@ const CATEGORIES: CategoryGroup[] = [
         badge: "صرف",
       },
       {
+        type: "literaryText",
+        title: "النص الأدبي (شعر ونثر)",
+        subtitle: "عرض الأبيات الشعرية (صدر وعجز) أو المسرحي أو النثر مع المفردات والمعنى ومواطن الجمال",
+        icon: Scroll,
+        color: "text-amber-300 bg-amber-500/10 border-amber-500/30",
+        badge: "أدب ونصوص",
+      },
+      {
         type: "wordMeaning",
         title: "قاموس المفردات والشواهد اللغوية",
         subtitle: "قائمة مصطلحات وكلمات الدرس مع معانيها وشواهدها بأسلوب تفاعلي",
